@@ -446,7 +446,7 @@
         return new RegExp(
             '^/courses/' + escapeRegexValue(quizInfo.courseId) +
             '/quizzes/' + escapeRegexValue(quizInfo.quizId) +
-            '/take(?:/|$)'
+            '(?:/take(?:/|$)|/?$)'
         ).test(location.pathname);
     }
 

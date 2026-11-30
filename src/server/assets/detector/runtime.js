@@ -20,6 +20,12 @@
         }
 
         trackQuizContext(quizInfo);
+
+    if (isClassicQuizOverviewPage(quizInfo) && !isSafeBrowser()) {
+            await protectClassicQuizOverview(quizInfo);
+            return;
+    }
+
         debugLog('Quiz info: Course ' + quizInfo.courseId + ', Quiz ' + quizInfo.quizId, 'success');
 
         const hasAccessCodeRequirement = checkForAccessCodeRequirement();
@@ -117,7 +123,13 @@
         }
 
         trackQuizContext(quizInfo);
-        const hasAccessCodeRequirement = checkForAccessCodeRequirement();
+
+    if (isClassicQuizOverviewPage(quizInfo) && !isSafeBrowser()) {
+            await protectClassicQuizOverview(quizInfo);
+            return;
+    }
+
+    const hasAccessCodeRequirement = checkForAccessCodeRequirement();
         const hasAccessCodeChallenge = isAccessCodeChallengePage();
         const sebDetected = isSafeBrowser();
 

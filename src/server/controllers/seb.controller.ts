@@ -197,6 +197,7 @@ export class SebController {
       }
       const configPath = sebConfigPath(courseId, target.canonicalContentId, grant);
       const sebLaunchUrl = sebSchemeUrl(request, configPath, this.config.getApplicationBaseUrl());
+      const launchMode = target.setting.startPassword ? "download" : "protocol";
       const launchPurpose: SebBrowserLaunchPurpose =
         body.handoffPurpose === "student-list" ? "student-list" : "assessment";
       const browserReturnUrl = this.canvasCourseHomeUrl(courseId);
@@ -205,7 +206,8 @@ export class SebController {
         handoffToken = await this.configGrants.mintBrowserLaunchHandoff({
           sebLaunchUrl,
           browserReturnUrl,
-          launchPurpose
+          launchPurpose,
+          launchMode
         });
       } catch (error) {
         await this.configGrants.revokeGrant(grant);
@@ -221,6 +223,7 @@ export class SebController {
       return {
         success: true,
         sebLaunchUrl,
+        launchMode,
         handoffUrl: browserLaunchHandoffPath(handoffToken),
         expiresInSeconds: this.configGrants.getTokenTtlSeconds()
       };
@@ -1301,7 +1304,8 @@ export class SebController {
             initialData: {
               sebLaunchUrl: sebSchemeUrl(request, configPath, this.config.getApplicationBaseUrl()),
               browserReturnUrl: this.canvasCourseHomeUrl(resolved.content.courseId),
-              launchPurpose: "assessment"
+              launchPurpose: "assessment",
+              launchMode: target.setting.startPassword ? "download" : "protocol"
             }
           })
         );

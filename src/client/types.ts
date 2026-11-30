@@ -85,6 +85,7 @@ export type OnboardingRecovery = {
 };
 
 export type SebLaunchHandoffPurpose = "assessment" | "setup-check" | "student-list";
+export type SebLaunchMode = "protocol" | "download";
 
 export type AdminAssessmentView = {
   id: string;

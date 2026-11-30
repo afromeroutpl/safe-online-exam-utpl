@@ -24,8 +24,12 @@ import {
   requireSebPasswordForConfiguration
 } from "./seb-password-policy.js";
 
+//ALEX ROMERO
+
 import {
   ASSESSMENT_LOCKDOWN_SETTINGS,
+  ZOOM_PERMITTED_PROCESSES,
+  ZOOM_PROHIBITED_PROCESS_OVERRIDES,
   browserExamKey,
   buildAllowlistRules,
   buildSetupCheckAllowlistRules,
@@ -95,6 +99,15 @@ export class SebConfigurationService implements OnModuleInit {
       startURL: input.startUrl,
       ...(configKeySalt ? { configKeySalt } : {}),
       ...ASSESSMENT_LOCKDOWN_SETTINGS,
+
+      // UTPL - Zoom supervision proof of concept.
+      // UTPL - Remote supervision policy.
+      permittedProcesses: ZOOM_PERMITTED_PROCESSES,
+      prohibitedProcesses: ZOOM_PROHIBITED_PROCESS_OVERRIDES,
+      createNewDesktop: false,
+      killExplorerShell: true,
+      allowScreenSharing: true,
+
       allowQuit: true,
       ignoreQuitPassword: false,
       hashedQuitPassword: sha256Hex(validatedQuitPassword),

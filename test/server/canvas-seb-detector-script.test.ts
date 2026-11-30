@@ -79,6 +79,198 @@ describe("Safe Online Exam detector script", () => {
     expect(context.historyBack).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["Iniciar examen", "Iniciar evaluación segura"],
+    ["Continuar el examen", "Continuar evaluación segura"]
+  ])("replaces the protected Classic Quiz launch link: %s", async (originalLabel, expectedLabel) => {
+    const context = createDetectorContext({
+      path: "/courses/11825/quizzes/23455",
+      sebRequired: true,
+      userRoles: ["user", "student"],
+      body: `
+          <main>
+            <h1 id="quiz_title">Midterm Quiz</h1>
+            <a
+              id="original-quiz-launch"
+              class="btn btn-primary"
+              href="/courses/11825/quizzes/23455/take?user_id=7288"
+            >${originalLabel}</a>
+          </main>
+        `
+    });
+
+    await context.runDetector();
+    await flushPromises();
+
+    const button = context.document.querySelector<HTMLButtonElement>('[data-utpl-seb-protected="true"]');
+
+    expect(button).not.toBeNull();
+    expect(button?.textContent).toBe(expectedLabel);
+    expect(button?.className).toBe("btn btn-primary");
+
+    expect(context.document.getElementById("original-quiz-launch")).toBeNull();
+
+    expect(context.document.body.textContent).toContain("Esta evaluación debe realizarse en Safe Exam Browser.");
+
+    expect(context.fetch).toHaveBeenCalledWith(
+      `${APP_BASE_URL}/api/seb/requirement/11825/23455`,
+      expect.objectContaining({
+        credentials: "omit",
+        method: "GET"
+      })
+    );
+  });
+
+  it("preserves the original launch link for an unprotected Classic Quiz", async () => {
+    const context = createDetectorContext({
+      path: "/courses/11825/quizzes/23455",
+      sebRequired: false,
+      userRoles: ["user", "student"],
+      body: `
+        <main>
+          <h1 id="quiz_title">Regular Quiz</h1>
+          <a
+            id="original-quiz-launch"
+            class="btn btn-primary"
+            href="/courses/11825/quizzes/23455/take"
+          >Iniciar examen</a>
+        </main>
+      `
+    });
+
+    await context.runDetector();
+    await flushPromises();
+
+    expect(context.document.getElementById("original-quiz-launch")).not.toBeNull();
+
+    expect(context.document.querySelector('[data-utpl-seb-protected="true"]')).toBeNull();
+  });
+
+  it.each([["user", "teacher"], ["user", "admin"], ["user", "ta"], ["user", "student", "teacher"], ["user"]])(
+    "preserves the Classic Quiz launch link for non-student-only roles: %j",
+    async (...userRoles) => {
+      const context = createDetectorContext({
+        path: "/courses/11825/quizzes/23455",
+        sebRequired: true,
+        userRoles,
+        body: `
+          <main>
+            <h1 id="quiz_title">Midterm Quiz</h1>
+            <a
+              id="original-quiz-launch"
+              href="/courses/11825/quizzes/23455/take"
+            >Iniciar examen</a>
+          </main>
+        `
+      });
+
+      await context.runDetector();
+      await flushPromises();
+
+      expect(context.document.getElementById("original-quiz-launch")).not.toBeNull();
+
+      expect(context.document.querySelector('[data-utpl-seb-protected="true"]')).toBeNull();
+    }
+  );
+
+  it("preserves the native Classic Quiz launch link inside SEB", async () => {
+    const context = createDetectorContext({
+      path: "/courses/11825/quizzes/23455",
+      sebRequired: true,
+      userRoles: ["user", "student"],
+      userAgent: "Mozilla/5.0 SafeExamBrowser",
+      body: `
+        <main>
+          <h1 id="quiz_title">Midterm Quiz</h1>
+          <a
+            id="original-quiz-launch"
+            href="/courses/11825/quizzes/23455/take"
+          >Continuar el examen</a>
+        </main>
+      `
+    });
+
+    await context.runDetector();
+    await flushPromises();
+
+    expect(context.document.getElementById("original-quiz-launch")).not.toBeNull();
+
+    expect(context.document.querySelector('[data-utpl-seb-protected="true"]')).toBeNull();
+  });
+
+  it("opens the existing SEB launch prompt from the protected Classic Quiz overview", async () => {
+    const context = createDetectorContext({
+      path: "/courses/11825/quizzes/23455",
+      sebRequired: true,
+      userRoles: ["user", "student"],
+      body: `
+        <nav>
+          <a
+            aria-label="Safe Online Exam"
+            href="/courses/11825/external_tools/44"
+          >Safe Online Exam</a>
+        </nav>
+
+        <main>
+          <h1 id="quiz_title">Midterm Quiz</h1>
+          <a
+            href="/courses/11825/quizzes/23455/take"
+            class="btn btn-primary"
+          >Continuar el examen</a>
+        </main>
+      `
+    });
+
+    await context.runDetector();
+    await flushPromises();
+
+    const button = context.document.querySelector<HTMLButtonElement>('[data-utpl-seb-protected="true"]');
+
+    expect(button).not.toBeNull();
+
+    button!.click();
+
+    await flushPromises();
+
+    expect(context.document.body.textContent).toContain("Open Safe Exam Browser");
+
+    const openSebLink = context.document.querySelector<HTMLAnchorElement>("#seb-launch-open-link");
+
+    expect(openSebLink).not.toBeNull();
+
+    const launchUrl = new URL(openSebLink!.href);
+
+    expect(launchUrl.pathname).toBe("/courses/11825/external_tools/44");
+
+    expect(launchUrl.searchParams.get("launch_url")).toBe("https://tool.example.edu/seb/launch/classicquiz_23455");
+
+    expect(button?.disabled).toBe(false);
+  });
+
+  it("does not create a secure launch button when the Classic Quiz has no native launch link", async () => {
+    const context = createDetectorContext({
+      path: "/courses/11825/quizzes/23455",
+      sebRequired: true,
+      userRoles: ["user", "student"],
+      body: `
+        <main>
+          <h1 id="quiz_title">Midterm Quiz</h1>
+          <p>Evaluación finalizada.</p>
+          <p>Calificación: 10/10</p>
+        </main>
+      `
+    });
+
+    await context.runDetector();
+    await flushPromises();
+
+    expect(context.document.querySelector('[data-utpl-seb-protected="true"]')).toBeNull();
+
+    expect(context.document.getElementById("seb-launch-prompt")).toBeNull();
+
+    expect(context.document.body.textContent).toContain("Calificación: 10/10");
+  });
+
   it("resolves the LTI launch from the Canvas API when course navigation is hidden", async () => {
     const context = createDetectorContext({
       path: "/courses/11825/quizzes/23455/take",
@@ -2308,6 +2500,7 @@ interface DetectorContextOptions {
   path: string;
   body: string;
   userAgent?: string;
+  userRoles?: string[];
   debugResponse?: FetchResponse;
   sebRequired?: boolean;
   requirementFetchReject?: boolean;
@@ -2384,6 +2577,7 @@ function createDetectorContext(options: DetectorContextOptions) {
   const windowObject: Record<string, unknown> = {
     document: dom.window.document,
     location,
+    ENV: { current_user_roles: options.userRoles },
     navigator: { userAgent: options.userAgent || "Mozilla/5.0 Safari/605.1.15" },
     SafeExamBrowser: options.safeExamBrowser,
     SEB: undefined,

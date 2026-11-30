@@ -90,6 +90,56 @@ describe("SebConfigGrantService", () => {
     await expect(service.getBrowserLaunchHandoffReturnUrl(token)).resolves.toBe(handoff.browserReturnUrl);
   });
 
+  it.each(["protocol", "download"] as const)(
+    "preserves the browser launch mode %s behind a one-time handoff",
+    async (launchMode) => {
+      const service = grantService();
+
+      const handoff = {
+        sebLaunchUrl: "sebs://tool.example.edu/seb/config/course-1/classicquiz_101.seb?grant=opaque",
+        browserReturnUrl: "https://tool.example.edu/seb/launch/classicquiz_101",
+        launchPurpose: "assessment" as const,
+        launchMode
+      };
+
+      const token = await service.mintBrowserLaunchHandoff(handoff);
+
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+
+      await expect(service.consumeBrowserLaunchHandoff(token)).resolves.toEqual(handoff);
+
+      await expect(service.consumeBrowserLaunchHandoff(token)).resolves.toBeNull();
+
+      await expect(service.getBrowserLaunchHandoffReturnUrl(token)).resolves.toBe(handoff.browserReturnUrl);
+    }
+  );
+
+  it("rejects download mode for the setup check", async () => {
+    const service = grantService();
+
+    await expect(
+      service.mintBrowserLaunchHandoff({
+        sebLaunchUrl: "sebs://tool.example.edu/seb/check/config.seb",
+        browserReturnUrl: "https://canvas.example.edu/courses/course-1",
+        launchPurpose: "setup-check",
+        launchMode: "download"
+      })
+    ).rejects.toThrow(/Invalid SEB browser launch handoff/u);
+  });
+
+  it("rejects an unknown browser launch mode", async () => {
+    const service = grantService();
+
+    await expect(
+      service.mintBrowserLaunchHandoff({
+        sebLaunchUrl: "sebs://tool.example.edu/seb/config/course-1/classicquiz_101.seb?grant=opaque",
+        browserReturnUrl: "https://canvas.example.edu/courses/course-1",
+        launchPurpose: "assessment",
+        launchMode: "unsupported" as never
+      })
+    ).rejects.toThrow(/Invalid SEB browser launch handoff/u);
+  });
+
   it("rejects unsafe browser launch handoff URLs", async () => {
     const service = grantService();
 

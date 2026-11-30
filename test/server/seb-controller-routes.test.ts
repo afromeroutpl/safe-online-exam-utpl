@@ -14,6 +14,8 @@ import { CanvasApiRequestError, CanvasApiService } from "../../src/server/servic
 
 const BROWSER_TRANSACTION = createLtiOidcBrowserTransaction();
 
+const TEST_CONFIG_KEY_SALT = Buffer.alloc(32, 9).toString("base64");
+
 describe("SebController route contracts", () => {
   it("renders a no-store same-tab SEB handoff shell without placing a configuration URL in an invalid response", async () => {
     const response = responseDouble();
@@ -54,7 +56,8 @@ describe("SebController route contracts", () => {
         consumeBrowserLaunchHandoff: vi.fn().mockResolvedValue({
           sebLaunchUrl: "sebs://tool.example.edu/seb/config/course-1/classicquiz_23455.seb?grant=opaque",
           browserReturnUrl: "https://tool.example.edu/seb/launch/classicquiz_23455",
-          launchPurpose: "assessment"
+          launchPurpose: "assessment",
+          launchMode: "download"
         })
       }
     });
@@ -67,6 +70,7 @@ describe("SebController route contracts", () => {
     expect(html).toContain('"view":"seb-launching-handoff"');
     expect(html).toContain("sebs://tool.example.edu/seb/config/course-1/classicquiz_23455.seb?grant=opaque");
     expect(html).toContain('"launchPurpose":"assessment"');
+    expect(html).toContain('"launchMode":"download"');
   });
 
   it("redirects Classic Quiz enforcement when SEB is not required", async () => {
@@ -523,63 +527,79 @@ describe("SebController route contracts", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("mints the one-time config grant only on a same-origin authenticated click", async () => {
-    const { controller, assessments, configGrants } = controllerWith({
-      assessments: {
-        getSebSettingForQuiz: vi.fn().mockResolvedValue({
-          quizId: "23455",
-          courseId: "course-1",
-          sebRequired: true,
-          enabled: true,
-          accessCode: "ACCESS",
-          urlRules: [],
-          externalTools: []
-        }),
-        getQuiz: vi.fn().mockResolvedValue({ id: "23455", courseId: "course-1", title: "Midterm" })
-      }
-    });
-    const token = createSebConfigGrantActionToken(configDouble() as any, "student-1", "course-1", {
-      subject: "opaque-student-1",
-      deploymentId: "deployment-1",
-      sessionId: "session-1"
-    });
-
-    await expect(
-      controller.issueConfigGrant(
-        requestDouble("/api/seb/config-grant/course-1/classicquiz_23455", token),
-        "course-1",
-        "classicquiz_23455",
-        {
-          handoffPurpose: "assessment",
-          returnUrl: "https://tool.example.edu/seb/launch/classicquiz_23455?connected=1"
+  it.each([
+    {
+      startPassword: undefined,
+      expectedMode: "protocol"
+    },
+    {
+      startPassword: "test-start-passphrase",
+      expectedMode: "download"
+    }
+  ])(
+    "mints a one-time config grant in $expectedMode mode only on a same-origin authenticated click",
+    async ({ startPassword, expectedMode }) => {
+      const { controller, assessments, configGrants } = controllerWith({
+        assessments: {
+          getSebSettingForQuiz: vi.fn().mockResolvedValue({
+            quizId: "23455",
+            courseId: "course-1",
+            sebRequired: true,
+            enabled: true,
+            accessCode: "ACCESS",
+            startPassword,
+            configKeySalt: startPassword ? TEST_CONFIG_KEY_SALT : undefined,
+            urlRules: [],
+            externalTools: []
+          }),
+          getQuiz: vi.fn().mockResolvedValue({ id: "23455", courseId: "course-1", title: "Midterm" })
         }
-      )
-    ).resolves.toMatchObject({
-      success: true,
-      sebLaunchUrl: expect.stringMatching(
-        /^sebs:\/\/tool\.example\.edu\/seb\/config\/course-1\/classicquiz_23455\.seb\?grant=/u
-      ),
-      handoffUrl: `/seb/launch-handoff?key=${"h".repeat(43)}`,
-      expiresInSeconds: 120
-    });
-    expect(configGrants.mintGrant).toHaveBeenCalledTimes(1);
-    expect(configGrants.mintBrowserLaunchHandoff).toHaveBeenCalledWith({
-      sebLaunchUrl: expect.stringMatching(
-        /^sebs:\/\/tool\.example\.edu\/seb\/config\/course-1\/classicquiz_23455\.seb\?grant=/u
-      ),
-      browserReturnUrl: "https://canvas.example.edu/courses/course-1",
-      launchPurpose: "assessment"
-    });
-    expect(assessments.isCourseResetInProgress).toHaveBeenCalledWith("course-1");
+      });
+      const token = createSebConfigGrantActionToken(configDouble() as any, "student-1", "course-1", {
+        subject: "opaque-student-1",
+        deploymentId: "deployment-1",
+        sessionId: "session-1"
+      });
 
-    await expect(
-      controller.issueConfigGrant(
-        requestDouble("/api/seb/config-grant/course-1/classicquiz_23455"),
-        "course-1",
-        "classicquiz_23455"
-      )
-    ).rejects.toMatchObject({ status: 403 });
-  });
+      await expect(
+        controller.issueConfigGrant(
+          requestDouble("/api/seb/config-grant/course-1/classicquiz_23455", token),
+          "course-1",
+          "classicquiz_23455",
+          {
+            handoffPurpose: "assessment",
+            returnUrl: "https://tool.example.edu/seb/launch/classicquiz_23455?connected=1"
+          }
+        )
+      ).resolves.toMatchObject({
+        success: true,
+        sebLaunchUrl: expect.stringMatching(
+          /^sebs:\/\/tool\.example\.edu\/seb\/config\/course-1\/classicquiz_23455\.seb\?grant=/u
+        ),
+        launchMode: expectedMode,
+        handoffUrl: `/seb/launch-handoff?key=${"h".repeat(43)}`,
+        expiresInSeconds: 120
+      });
+      expect(configGrants.mintGrant).toHaveBeenCalledTimes(1);
+      expect(configGrants.mintBrowserLaunchHandoff).toHaveBeenCalledWith({
+        sebLaunchUrl: expect.stringMatching(
+          /^sebs:\/\/tool\.example\.edu\/seb\/config\/course-1\/classicquiz_23455\.seb\?grant=/u
+        ),
+        browserReturnUrl: "https://canvas.example.edu/courses/course-1",
+        launchPurpose: "assessment",
+        launchMode: expectedMode
+      });
+      expect(assessments.isCourseResetInProgress).toHaveBeenCalledWith("course-1");
+
+      await expect(
+        controller.issueConfigGrant(
+          requestDouble("/api/seb/config-grant/course-1/classicquiz_23455"),
+          "course-1",
+          "classicquiz_23455"
+        )
+      ).rejects.toMatchObject({ status: 403 });
+    }
+  );
 
   it("revokes a config grant when reset deletes the assessment during issuance", async () => {
     const setting = {
@@ -1654,68 +1674,85 @@ describe("SebController route contracts", () => {
     expect(response.redirect).toHaveBeenCalledWith("https://canvas.example.edu/courses/course-1/quizzes/23455/take");
   });
 
-  it("consumes a signed one-time handoff and returns a replayed direct LTI launch to its Canvas course", async () => {
-    const setting = {
-      quizId: "23455",
-      courseId: "course-1",
-      sebRequired: true,
-      enabled: true,
-      accessCode: "ACCESS",
-      urlRules: [],
-      externalTools: []
-    };
-    const { controller, assessments, configGrants } = controllerWith({
-      assessments: {
-        getQuiz: vi.fn().mockResolvedValue({
-          id: "23455",
-          courseId: "course-1",
-          title: "Midterm",
-          htmlUrl: "https://canvas.example.edu/courses/course-1/quizzes/23455"
-        }),
-        getSebSettingForQuiz: vi.fn().mockResolvedValue(setting)
-      }
-    });
-    const request = requestDouble("/seb/launch/classicquiz_23455");
-    request.session.launchData.targetLinkUri = "https://tool.example.edu/seb/launch/classicquiz_23455";
-    request.session.pendingSebLaunch = {
-      courseId: "course-1",
-      contentId: "classicquiz_23455",
-      subject: "opaque-student-1",
-      deploymentId: "deployment-1",
-      issuedAt: Date.now()
-    };
-    request.session.save = vi.fn((callback: (error?: Error) => void) => callback());
-    const response = responseDouble();
+  it.each([
+    {
+      startPassword: undefined,
+      expectedMode: "protocol"
+    },
+    {
+      startPassword: "test-start-passphrase",
+      expectedMode: "download"
+    }
+  ])(
+    "consumes a signed one-time direct LTI launch in $expectedMode mode and rejects replay",
+    async ({ startPassword, expectedMode }) => {
+      const setting = {
+        quizId: "23455",
+        courseId: "course-1",
+        sebRequired: true,
+        enabled: true,
+        accessCode: "ACCESS",
+        startPassword,
+        configKeySalt: startPassword ? TEST_CONFIG_KEY_SALT : undefined,
+        urlRules: [],
+        externalTools: []
+      };
+      const { controller, assessments, configGrants } = controllerWith({
+        assessments: {
+          getQuiz: vi.fn().mockResolvedValue({
+            id: "23455",
+            courseId: "course-1",
+            title: "Midterm",
+            htmlUrl: "https://canvas.example.edu/courses/course-1/quizzes/23455"
+          }),
+          getSebSettingForQuiz: vi.fn().mockResolvedValue(setting)
+        }
+      });
+      const request = requestDouble("/seb/launch/classicquiz_23455");
+      request.session.launchData.targetLinkUri = "https://tool.example.edu/seb/launch/classicquiz_23455";
+      request.session.pendingSebLaunch = {
+        courseId: "course-1",
+        contentId: "classicquiz_23455",
+        subject: "opaque-student-1",
+        deploymentId: "deployment-1",
+        issuedAt: Date.now()
+      };
+      request.session.save = vi.fn((callback: (error?: Error) => void) => callback());
+      const response = responseDouble();
 
-    await controller.launchGet(request, response, "classicquiz_23455");
+      await controller.launchGet(request, response, "classicquiz_23455");
 
-    expect(request.session.pendingSebLaunch).toBeUndefined();
-    expect(configGrants.mintGrant).toHaveBeenCalledWith(
-      request,
-      expect.objectContaining({ subject: "opaque-student-1", courseId: "course-1" }),
-      "course-1",
-      "classicquiz_23455",
-      expect.any(String),
-      expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) })
-    );
-    expect(assessments.isCourseResetInProgress).toHaveBeenCalledWith("course-1");
-    expect(response.setHeader).toHaveBeenCalledWith("cache-control", "private, no-store");
-    expect(response.redirect).not.toHaveBeenCalled();
-    expect(response.send).toHaveBeenCalledWith(expect.stringContaining('"view":"seb-launching"'));
-    expect(response.send).toHaveBeenCalledWith(expect.stringContaining('"launchPurpose":"assessment"'));
-    expect(response.send).toHaveBeenCalledWith(
-      expect.stringContaining(
-        `sebs://tool.example.edu/seb/config/course-1/classicquiz_23455.seb?grant=${"g".repeat(43)}`
-      )
-    );
-    expect(response.send).toHaveBeenCalledWith(expect.stringContaining("https://canvas.example.edu/courses/course-1"));
+      expect(request.session.pendingSebLaunch).toBeUndefined();
+      expect(configGrants.mintGrant).toHaveBeenCalledWith(
+        request,
+        expect.objectContaining({ subject: "opaque-student-1", courseId: "course-1" }),
+        "course-1",
+        "classicquiz_23455",
+        expect.any(String),
+        expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) })
+      );
+      expect(assessments.isCourseResetInProgress).toHaveBeenCalledWith("course-1");
+      expect(response.setHeader).toHaveBeenCalledWith("cache-control", "private, no-store");
+      expect(response.redirect).not.toHaveBeenCalled();
+      expect(response.send).toHaveBeenCalledWith(expect.stringContaining('"view":"seb-launching"'));
+      expect(response.send).toHaveBeenCalledWith(expect.stringContaining('"launchPurpose":"assessment"'));
+      expect(response.send).toHaveBeenCalledWith(expect.stringContaining(`"launchMode":"${expectedMode}"`));
+      expect(response.send).toHaveBeenCalledWith(
+        expect.stringContaining(
+          `sebs://tool.example.edu/seb/config/course-1/classicquiz_23455.seb?grant=${"g".repeat(43)}`
+        )
+      );
+      expect(response.send).toHaveBeenCalledWith(
+        expect.stringContaining("https://canvas.example.edu/courses/course-1")
+      );
 
-    const replayResponse = responseDouble();
-    await controller.launchGet(request, replayResponse, "classicquiz_23455");
-    expect(configGrants.mintGrant).toHaveBeenCalledTimes(1);
-    expect(replayResponse.redirect).toHaveBeenCalledWith(303, "https://canvas.example.edu/courses/course-1");
-    expect(replayResponse.send).not.toHaveBeenCalled();
-  });
+      const replayResponse = responseDouble();
+      await controller.launchGet(request, replayResponse, "classicquiz_23455");
+      expect(configGrants.mintGrant).toHaveBeenCalledTimes(1);
+      expect(replayResponse.redirect).toHaveBeenCalledWith(303, "https://canvas.example.edu/courses/course-1");
+      expect(replayResponse.send).not.toHaveBeenCalled();
+    }
+  );
 
   it("keeps the course-navigation compatibility launch page available", async () => {
     const setting = {

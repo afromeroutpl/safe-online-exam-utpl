@@ -160,7 +160,9 @@ export function renderCanvasThemeLoader(baseUrl: string): string {
 
   const detectorUrl = ${JSON.stringify(detectorUrl)};
   const requirementBaseUrl = ${JSON.stringify(requirementBaseUrl)};
-  const classicQuizPath = /^\\/courses\\/(\\d+)\\/quizzes\\/(\\d+)\\/take(?:\\/|$)/;
+  const classicQuizPath = /^\\/courses\\/(\\d+)\\/quizzes\\/(\\d+)(?:\\/take(?:\\/|$)|\\/?$)/;
+
+
   const assignmentPath = /^\\/courses\\/(\\d+)\\/assignments\\/(\\d+)(?:\\/|$)/;
   const newQuizAuthoringPath = /^\\/courses\\/\\d+\\/assignments\\/\\d+\\/(?:build|settings|moderate|reports|exports)(?:\\/|$)/;
 

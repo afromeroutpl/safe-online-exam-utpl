@@ -128,6 +128,146 @@
         return !!current && quizKey(current) === quizKey(quizInfo);
     }
 
+
+
+
+
+
+function isClassicQuizOverviewPage(quizInfo) {
+    if (!quizInfo || quizInfo.contentType !== 'CLASSIC_QUIZ') {
+        return false;
+    }
+
+    const expectedPath =
+        `/courses/${quizInfo.courseId}/quizzes/${quizInfo.quizId}`;
+
+    return window.location.pathname.replace(/\/+$/u, '') === expectedPath;
+}
+
+function isUtplStudentContext() {
+    const roles = window.ENV?.current_user_roles;
+
+    if (!Array.isArray(roles)) {
+        return false;
+    }
+
+    return roles.includes('student')
+        && !roles.includes('teacher')
+        && !roles.includes('admin')
+        && !roles.includes('ta');
+}
+
+function findClassicQuizLaunchButtons(quizInfo) {
+    if (!isClassicQuizOverviewPage(quizInfo)) {
+        return [];
+    }
+
+    const expectedPath =
+        `/courses/${quizInfo.courseId}/quizzes/${quizInfo.quizId}/take`;
+
+    return Array.from(document.querySelectorAll('a[href]'))
+        .filter((element) => {
+            try {
+                const url = new URL(
+                    element.getAttribute('href'),
+                    window.location.origin
+                );
+
+                return url.origin === window.location.origin
+                    && url.pathname.replace(/\/+$/u, '') === expectedPath;
+            } catch {
+                return false;
+            }
+        });
+}
+
+async function protectClassicQuizOverview(quizInfo) {
+    if (!isClassicQuizOverviewPage(quizInfo)
+        || !isUtplStudentContext()
+        || isSafeBrowser()) {
+        return;
+    }
+
+    if (!(await isSebRequiredForAssessment(quizInfo))) {
+        return;
+    }
+
+    if (!isCurrentQuizContext(quizInfo)
+        || !isClassicQuizOverviewPage(quizInfo)) {
+        return;
+    }
+
+    const buttons = findClassicQuizLaunchButtons(quizInfo);
+
+    buttons.forEach((button) => {
+        const originalText = button.textContent.trim();
+
+        const isResume = /continuar|resume|continue/i
+            .test(originalText);
+
+        const container = document.createElement('div');
+
+        container.className = 'utpl-seb-launch-container';
+        container.style.cssText = `
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            max-width: 100%;
+        `;
+
+        const secureButton = document.createElement('button');
+
+        secureButton.type = 'button';
+        secureButton.className = button.className;
+        secureButton.dataset.utplSebProtected = 'true';
+
+        secureButton.textContent = isResume
+            ? 'Continuar evaluación segura'
+            : 'Iniciar evaluación segura';
+
+        secureButton.title =
+            'Esta evaluación requiere Safe Exam Browser';
+
+        const message = document.createElement('span');
+
+        message.style.cssText = `
+            font-size: 13px;
+            color: #52647a;
+            text-align: center;
+            max-width: 340px;
+        `;
+
+        message.textContent =
+            'Esta evaluación debe realizarse en Safe Exam Browser.';
+
+        secureButton.addEventListener('click', async () => {
+            if (secureButton.disabled) {
+                return;
+            }
+
+            secureButton.disabled = true;
+
+            try {
+                await redirectToSebDownload(
+                    quizInfo.courseId,
+                    quizInfo.quizId
+                );
+            } finally {
+                secureButton.disabled = false;
+            }
+        });
+
+        container.appendChild(secureButton);
+        container.appendChild(message);
+
+        button.replaceWith(container);
+    });
+}
+
+
+
+
     async function shouldShowSebLaunchPrompt(quizInfo) {
         return await isSebRequiredForAssessment(quizInfo)
             && isCurrentQuizContext(quizInfo)

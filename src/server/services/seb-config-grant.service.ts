@@ -20,11 +20,13 @@ const PRINCIPAL_GRANT_LIMIT_PER_MINUTE = 60;
 const IP_GRANT_LIMIT_PER_MINUTE = 1_200;
 
 export type SebBrowserLaunchPurpose = "assessment" | "setup-check" | "student-list";
+export type SebBrowserLaunchMode = "protocol" | "download";
 
 export interface SebBrowserLaunchHandoff extends Record<string, unknown> {
   sebLaunchUrl: string;
   browserReturnUrl: string;
   launchPurpose: SebBrowserLaunchPurpose;
+  launchMode?: SebBrowserLaunchMode;
 }
 
 export interface ConsumedSebConfigGrant {
@@ -174,7 +176,8 @@ export class SebConfigGrantService {
     return {
       sebLaunchUrl: record.sebLaunchUrl,
       browserReturnUrl: record.browserReturnUrl,
-      launchPurpose: record.launchPurpose
+      launchPurpose: record.launchPurpose,
+      ...(record.launchMode === "download" || record.launchMode === "protocol" ? { launchMode: record.launchMode } : {})
     };
   }
 
@@ -331,6 +334,7 @@ function isBrowserLaunchHandoffRecord(record: TransientStateRecord | null): reco
   sebLaunchUrl: string;
   browserReturnUrl: string;
   launchPurpose: SebBrowserLaunchPurpose;
+  launchMode?: SebBrowserLaunchMode;
 } {
   return (
     record?.kind === "seb-browser-launch-handoff" &&
@@ -347,7 +351,10 @@ function isValidBrowserLaunchHandoff(value: Record<string, unknown>): value is S
     isSafeBrowserReturnUrl(value.browserReturnUrl) &&
     (value.launchPurpose === "assessment" ||
       value.launchPurpose === "setup-check" ||
-      value.launchPurpose === "student-list")
+      value.launchPurpose === "student-list") &&
+    (value.launchMode === undefined ||
+      value.launchMode === "protocol" ||
+      (value.launchMode === "download" && value.launchPurpose !== "setup-check"))
   );
 }
 

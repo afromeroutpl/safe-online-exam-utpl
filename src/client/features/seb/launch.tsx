@@ -12,7 +12,8 @@ import {
 } from "../../lib/api.js";
 import { MessagePage } from "../../components/feedback.js";
 import { SebSetupCheckDialog } from "./setup-check.js";
-import { SebLaunchHandoffPurpose } from "../../types.js";
+
+import { SebLaunchHandoffPurpose, SebLaunchMode } from "../../types.js";
 
 const SEB_OFFICIAL_DOWNLOAD_URL = "https://safeexambrowser.org/download_en.html";
 
@@ -113,7 +114,12 @@ export function SebLaunchButton({
       if (serverHandoffUrl) {
         window.location.assign(serverHandoffUrl);
       } else {
-        queueSebLaunchHandoff(payload.sebLaunchUrl, safeBrowserReturnUrl(browserReturnUrl) || "/", handoffPurpose);
+        queueSebLaunchHandoff(
+          payload.sebLaunchUrl,
+          safeBrowserReturnUrl(browserReturnUrl) || "/",
+          handoffPurpose,
+          resolveSebLaunchMode(payload.launchMode)
+        );
       }
       handoffStarted = true;
     } catch (launchError) {
@@ -148,13 +154,21 @@ export function SebLaunchButton({
 export function queueSebLaunchHandoff(
   sebLaunchUrl: string,
   returnUrl: string,
-  purpose: SebLaunchHandoffPurpose = "assessment"
+  purpose: SebLaunchHandoffPurpose = "assessment",
+  launchMode: SebLaunchMode = "protocol"
 ): void {
   const handoffKey = window.crypto.randomUUID();
+
   window.sessionStorage.setItem(
     `${SEB_LAUNCH_HANDOFF_STORAGE_PREFIX}${handoffKey}`,
-    JSON.stringify({ sebLaunchUrl, returnUrl, purpose })
+    JSON.stringify({
+      sebLaunchUrl,
+      returnUrl,
+      purpose,
+      launchMode
+    })
   );
+
   window.location.assign(`/seb/launch-handoff?key=${encodeURIComponent(handoffKey)}`);
 }
 
@@ -181,7 +195,12 @@ export function SebLaunchingHandoffPage({ data = {} }: { data?: Record<string, a
 
 function resolveSebLaunchHandoff(data: Record<string, any>): {
   storageKey: string | null;
-  launch: { sebLaunchUrl: string; browserReturnUrl: string; launchPurpose: SebLaunchHandoffPurpose } | null;
+  launch: {
+    sebLaunchUrl: string;
+    browserReturnUrl: string;
+    launchPurpose: SebLaunchHandoffPurpose;
+    launchMode: SebLaunchMode;
+  } | null;
 } {
   if (typeof data.sebLaunchUrl === "string" && /^sebs?:\/\//iu.test(data.sebLaunchUrl)) {
     return {
@@ -189,32 +208,56 @@ function resolveSebLaunchHandoff(data: Record<string, any>): {
       launch: {
         sebLaunchUrl: data.sebLaunchUrl,
         browserReturnUrl: typeof data.browserReturnUrl === "string" ? data.browserReturnUrl : "",
-        launchPurpose: isSebLaunchHandoffPurpose(data.launchPurpose) ? data.launchPurpose : "assessment"
+        launchPurpose: isSebLaunchHandoffPurpose(data.launchPurpose) ? data.launchPurpose : "assessment",
+        launchMode: resolveSebLaunchMode(data.launchMode)
       }
     };
   }
 
   const handoffKey = new URLSearchParams(window.location.search).get("key");
-  if (!handoffKey) return { storageKey: null, launch: null };
+
+  if (!handoffKey) {
+    return {
+      storageKey: null,
+      launch: null
+    };
+  }
+
   const storageKey = `${SEB_LAUNCH_HANDOFF_STORAGE_PREFIX}${handoffKey}`;
+
   try {
     const stored = window.sessionStorage.getItem(storageKey);
+
     const launch = stored
-      ? (JSON.parse(stored) as { sebLaunchUrl?: unknown; returnUrl?: unknown; purpose?: unknown })
+      ? (JSON.parse(stored) as {
+          sebLaunchUrl?: unknown;
+          returnUrl?: unknown;
+          purpose?: unknown;
+          launchMode?: unknown;
+        })
       : null;
+
     if (typeof launch?.sebLaunchUrl !== "string" || !/^sebs?:\/\//iu.test(launch.sebLaunchUrl)) {
-      return { storageKey, launch: null };
+      return {
+        storageKey,
+        launch: null
+      };
     }
+
     return {
       storageKey,
       launch: {
         sebLaunchUrl: launch.sebLaunchUrl,
         browserReturnUrl: typeof launch.returnUrl === "string" ? launch.returnUrl : "",
-        launchPurpose: isSebLaunchHandoffPurpose(launch.purpose) ? launch.purpose : "assessment"
+        launchPurpose: isSebLaunchHandoffPurpose(launch.purpose) ? launch.purpose : "assessment",
+        launchMode: resolveSebLaunchMode(launch.launchMode)
       }
     };
   } catch {
-    return { storageKey, launch: null };
+    return {
+      storageKey,
+      launch: null
+    };
   }
 }
 
@@ -231,41 +274,89 @@ function SebLaunchHandoffUnavailablePage({ returnUrl }: { returnUrl: string }) {
 
 export function SebLaunchingPage({ data }: { data: Record<string, any> }) {
   const sebLaunchUrl = typeof data.sebLaunchUrl === "string" ? data.sebLaunchUrl : "";
+
   const returnUrl = typeof data.browserReturnUrl === "string" ? data.browserReturnUrl : "";
-  const presentation = sebLaunchPresentation(data.launchPurpose);
+
+  const launchMode = data.launchPurpose === "setup-check" ? "protocol" : resolveSebLaunchMode(data.launchMode);
+
+  const isDownload = launchMode === "download";
+
+  const downloadUrl = isDownload ? sebConfigurationDownloadUrl(sebLaunchUrl) : null;
+
   const retryUrl = freshSebLaunchPath(sebLaunchUrl);
+
+  const presentation = sebLaunchPresentation(data.launchPurpose);
+
   const { showRecovery, startLaunchRecovery } = useSebLaunchRecovery();
 
+  const dispatchedLaunch = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!/^sebs?:\/\//iu.test(sebLaunchUrl)) return;
-    startLaunchRecovery();
-    window.location.assign(sebLaunchUrl);
-  }, [sebLaunchUrl, startLaunchRecovery]);
+    if (!/^sebs?:\/\//iu.test(sebLaunchUrl)) {
+      return;
+    }
+
+    if (isDownload && !downloadUrl) {
+      return;
+    }
+
+    const target = isDownload ? downloadUrl! : sebLaunchUrl;
+
+    if (dispatchedLaunch.current === target) {
+      return;
+    }
+
+    dispatchedLaunch.current = target;
+
+    if (!isDownload) {
+      startLaunchRecovery();
+    }
+
+    window.location.assign(target);
+  }, [sebLaunchUrl, isDownload, downloadUrl, startLaunchRecovery]);
 
   return (
     <MessagePage
       icon={<Shield />}
-      title={presentation.title}
-      message={presentation.message}
+      title={isDownload ? "Abre tu evaluación segura" : presentation.title}
+      message={
+        isDownload
+          ? downloadUrl
+            ? "Abre el archivo .seb descargado e introduce la contraseña de inicio proporcionada por tu docente."
+            : "No fue posible preparar la descarga. Regresa a Canvas e inicia nuevamente la evaluación."
+          : presentation.message
+      }
       action={
         <div className="seb-launch-action-stack">
           <div className="seb-launch-action-buttons">
             {returnUrl && <ReturnToCourseButton returnUrl={returnUrl} primary />}
-            {sebLaunchUrl && (
+
+            {isDownload && downloadUrl && retryUrl && (
+              <a className="button secondary" href={retryUrl}>
+                <ExternalLink size={16} />
+                Volver a descargar configuración
+              </a>
+            )}
+
+            {!isDownload && sebLaunchUrl && (
               <a
                 className="button secondary"
                 href={retryUrl || sebLaunchUrl}
                 onClick={retryUrl ? undefined : startLaunchRecovery}
               >
-                <ExternalLink size={16} /> {retryUrl ? "Start a new launch" : "Try opening again"}
+                <ExternalLink size={16} />
+                {retryUrl ? "Start a new launch" : "Try opening again"}
               </a>
             )}
           </div>
-          <SebLaunchRecoveryNotice
-            visible={showRecovery}
-            placement="launch-page"
-            nextStep={presentation.recoveryNextStep}
-          />
+
+          {!isDownload && (
+            <SebLaunchRecoveryNotice
+              visible={showRecovery}
+              placement="launch-page"
+              nextStep={presentation.recoveryNextStep}
+            />
+          )}
         </div>
       }
     />
@@ -284,6 +375,34 @@ function freshSebLaunchPath(launchUrl: string): string | null {
 
 function isSebLaunchHandoffPurpose(value: unknown): value is SebLaunchHandoffPurpose {
   return value === "assessment" || value === "setup-check" || value === "student-list";
+}
+
+function resolveSebLaunchMode(value: unknown): SebLaunchMode {
+  return value === "download" ? "download" : "protocol";
+}
+
+function sebConfigurationDownloadUrl(launchUrl: string): string | null {
+  try {
+    if (!/^sebs?:\/\//iu.test(launchUrl)) {
+      return null;
+    }
+
+    const url = new URL(launchUrl.replace(/^sebs:\/\//iu, "https://").replace(/^seb:\/\//iu, "http://"));
+
+    if (
+      url.origin !== window.location.origin ||
+      url.username ||
+      url.password ||
+      !/^\/seb\/config\/[^/]+\/[^/]+\.seb$/u.test(url.pathname) ||
+      !url.searchParams.get("grant")
+    ) {
+      return null;
+    }
+
+    return url.href;
+  } catch {
+    return null;
+  }
 }
 
 function sebLaunchPresentation(purpose: unknown): {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runInNewContext } from "node:vm";
 import { AppConfig } from "../../src/server/config/app-config.js";
 import {
@@ -266,6 +266,80 @@ describe("StaticJsController", () => {
     expect(script).toContain('credentials: "omit"');
     expect(script).toContain("result.sebRequired !== true");
     expect(script).toContain('script.dataset.canvasSebDetector = "true";');
+  });
+
+  it.each(["/courses/11825/quizzes/23455", "/courses/11825/quizzes/23455/", "/courses/11825/quizzes/23455/take"])(
+    "loads the detector for a protected Classic Quiz route: %s",
+    async (pathname) => {
+      const appended: Array<{
+        src?: string;
+        dataset?: Record<string, string>;
+      }> = [];
+
+      const fetch = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          sebRequired: true
+        })
+      }));
+
+      runInNewContext(renderCanvasThemeLoader("https://seb.example.edu"), {
+        window: {
+          location: { pathname }
+        },
+        document: {
+          querySelector: () => null,
+          createElement: () => ({ dataset: {} }),
+          head: {
+            appendChild: (node: { src?: string }) => appended.push(node)
+          }
+        },
+        fetch
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(fetch).toHaveBeenCalledWith(
+        "https://seb.example.edu/api/seb/requirement/11825/23455",
+        expect.objectContaining({
+          method: "GET",
+          credentials: "omit"
+        })
+      );
+
+      expect(appended).toHaveLength(1);
+      expect(appended[0].src).toBe("https://seb.example.edu/js/canvas-seb-detector.js");
+    }
+  );
+
+  it.each([
+    "/courses/11825/quizzes",
+    "/courses/11825/quizzes/23455/edit",
+    "/courses/11825/quizzes/23455/moderate",
+    "/courses/11825/quizzes/23455/history"
+  ])("ignores non-assessment Classic Quiz routes: %s", async (pathname) => {
+    const appended: Array<{ src?: string }> = [];
+    const fetch = vi.fn();
+
+    runInNewContext(renderCanvasThemeLoader("https://seb.example.edu"), {
+      window: {
+        location: { pathname }
+      },
+      document: {
+        querySelector: () => null,
+        createElement: () => ({ dataset: {} }),
+        head: {
+          appendChild: (node: { src?: string }) => appended.push(node)
+        }
+      },
+      fetch
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(appended).toEqual([]);
   });
 
   it("uses the configured canonical URL for the hosted theme loader", () => {

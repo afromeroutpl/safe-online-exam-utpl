@@ -181,14 +181,15 @@ describe("SebConfigurationService", () => {
       allowedDisplaysIgnoreFailure: false,
       allowedDisplaysMaxNumber: 1,
       allowScreenCapture: false,
-      allowScreenSharing: false,
+      allowScreenSharing: true,
       allowSiri: false,
       allowSwitchToApplications: false,
       allowUserSwitching: false,
       allowVideoCapture: false,
       allowVirtualMachine: false,
       allowWindowCapture: false,
-      createNewDesktop: true,
+      createNewDesktop: false,
+      killExplorerShell: true,
       detectStoppedProcess: true,
       displayAlwaysOn: true,
       enableAppSwitcherCheck: true,
@@ -269,8 +270,40 @@ describe("SebConfigurationService", () => {
     expect(parsed.newBrowserWindowByScriptPolicy).toBe(2);
     expect(parsed.newBrowserWindowNavigation).toBe(true);
     expect(parsed.newBrowserWindowAllowReload).toBe(true);
-    expect(parsed.permittedProcesses).toBeUndefined();
-    expect(parsed.prohibitedProcesses).toBeUndefined();
+
+    /*  expect(parsed.permittedProcesses).toBeUndefined();
+    expect(parsed.prohibitedProcesses).toBeUndefined(); */
+
+    // UTPL - Remote supervision policy.
+    expect(parsed.permittedProcesses).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          executable: "Zoom.exe",
+          originalName: "Zoom",
+          os: 1,
+          active: true,
+          runInBackground: true,
+          iconInTaskbar: true
+        }),
+        expect.objectContaining({
+          executable: "cpthost.exe",
+          originalName: "CptHost.exe",
+          os: 1,
+          active: true,
+          runInBackground: true,
+          iconInTaskbar: false
+        })
+      ])
+    );
+
+    expect(parsed.prohibitedProcesses).toEqual([
+      expect.objectContaining({
+        executable: "Zoom.exe",
+        originalName: "Zoom.exe",
+        os: 1,
+        active: false
+      })
+    ]);
   });
 
   it("always emits the macOS Safari-compatible browser user agent", () => {
@@ -646,6 +679,95 @@ describe("SebConfigurationService", () => {
       "^https://tool\\.example\\.edu/seb/check/quit$",
       "^https://tool\\.example\\.edu/seb/check$"
     ]);
+  });
+
+  // prueba ALEX ROMERO
+
+  // UTPL - Institutional remote supervision policy.
+  it("applies the UTPL Zoom supervision policy regardless of course and quiz", () => {
+    const service = new SebConfigurationService(new AppConfig());
+
+    const assessments = [
+      {
+        courseId: "12345",
+        contentId: "classicquiz_67890",
+        startUrl: "https://canvas.example.com/courses/12345/quizzes/67890/take"
+      },
+      {
+        courseId: "54321",
+        contentId: "classicquiz_98765",
+        startUrl: "https://canvas.example.com/courses/54321/quizzes/98765/take"
+      }
+    ];
+
+    for (const assessment of assessments) {
+      const configuration = service.generateSebConfiguration({
+        ...assessment,
+        accessCode: "CODE123",
+        quitPassword: "unique-exit-passphrase"
+      });
+
+      const parsed = plist.parse(configuration.toString("utf8")) as Record<string, unknown>;
+
+      // 1. Permitted applications.
+      expect(parsed.permittedProcesses).toEqual([
+        expect.objectContaining({
+          executable: "Zoom.exe",
+          originalName: "Zoom",
+          os: 1,
+          active: true,
+          autostart: false,
+          runInBackground: true,
+          iconInTaskbar: true,
+          allowUserToChooseApp: false
+        }),
+        expect.objectContaining({
+          executable: "cpthost.exe",
+          originalName: "CptHost.exe",
+          os: 1,
+          active: true,
+          autostart: false,
+          runInBackground: true,
+          iconInTaskbar: false,
+          allowUserToChooseApp: false
+        })
+      ]);
+
+      // 2. Override the default Zoom prohibition.
+      expect(parsed.prohibitedProcesses).toEqual([
+        expect.objectContaining({
+          executable: "Zoom.exe",
+          originalName: "Zoom.exe",
+          os: 1,
+          active: false
+        })
+      ]);
+
+      // 3. Kiosk mode and Zoom screen sharing.
+      expect(parsed.createNewDesktop).toBe(false);
+      expect(parsed.killExplorerShell).toBe(true);
+      expect(parsed.allowScreenSharing).toBe(true);
+
+      // 4. Preserve exam security restrictions.
+      expect(parsed.monitorProcesses).toBe(true);
+      expect(parsed.enableAltTab).toBe(false);
+      expect(parsed.allowSwitchToApplications).toBe(false);
+      expect(parsed.allowScreenCapture).toBe(false);
+      expect(parsed.allowVirtualMachine).toBe(false);
+      expect(parsed.enablePrintScreen).toBe(false);
+      expect(parsed.allowDeveloperConsole).toBe(false);
+      expect(parsed.enableSessionVerification).toBe(true);
+      expect(parsed.enableCursorVerification).toBe(true);
+
+      // 5. Preserve the exit password requirement.
+      expect(parsed.allowQuit).toBe(true);
+      expect(parsed.ignoreQuitPassword).toBe(false);
+      expect(parsed.hashedQuitPassword).toBeTruthy();
+
+      // 6. Preserve assessment-specific navigation.
+      expect(parsed.startURL).toBe(assessment.startUrl);
+      expect(parsed.URLFilterEnable).toBe(true);
+    }
   });
 });
 
