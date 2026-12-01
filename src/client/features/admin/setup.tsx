@@ -1,3 +1,5 @@
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { BookOpen, Check, ExternalLink } from "lucide-react";
 import { BrandMark } from "../../components/brand-mark.js";
 
@@ -11,12 +13,12 @@ export function ServiceStatusPage({ data }: { data: Record<string, any> }) {
           <BrandMark />
           <div>
             <h1>Safe Online Exam</h1>
-            <p>Canvas assessment security service</p>
+            <p>{t("admin.serviceDescription")}</p>
           </div>
         </div>
         <div className="stat-pill active">
-          <span>Status</span>
-          <strong>UP</strong>
+          <span>{t("admin.serviceStatus")}</span>
+          <strong>{t("admin.serviceUp")}</strong>
         </div>
       </header>
       <section className="work-surface service-status-panel">
@@ -24,29 +26,33 @@ export function ServiceStatusPage({ data }: { data: Record<string, any> }) {
           <div className="message-icon">
             <Check size={22} />
           </div>
-          <span className="section-kicker">Service status</span>
-          <h2>Safe Online Exam is running</h2>
-          <p>Launch from Canvas to manage assessments or open secure exams.</p>
+          <span className="section-kicker">{t("admin.serviceStatusTitle")}</span>
+          <h2>{t("admin.serviceRunning")}</h2>
+          <p>{t("admin.serviceLaunch")}</p>
         </div>
         {data.enabled === true && (
-          <aside className="testbed-status" aria-label="Development testbed build">
-            <span className="section-kicker">Development testbed</span>
+          <aside className="testbed-status" aria-label={t("admin.testbedAria")}>
+            <span className="section-kicker">{t("admin.testbed")}</span>
             <dl>
               <div>
-                <dt>Commit</dt>
-                <dd title={commit}>{commit ? commit.slice(0, 12) : "Unknown"}</dd>
+                <dt>{t("admin.commit")}</dt>
+                <dd title={commit}>{commit ? commit.slice(0, 12) : t("admin.unknown")}</dd>
               </div>
               <div>
-                <dt>Source</dt>
-                <dd>{data.sourceWorktreeState === "dirty" ? `working tree ${diff.slice(0, 12)}` : data.sourceRef}</dd>
+                <dt>{t("admin.source")}</dt>
+                <dd>
+                  {data.sourceWorktreeState === "dirty"
+                    ? formatMessage("admin.workingTree", { hash: diff.slice(0, 12) })
+                    : data.sourceRef}
+                </dd>
               </div>
               <div>
-                <dt>Revision</dt>
-                <dd>{data.revision || "Pending"}</dd>
+                <dt>{t("admin.revision")}</dt>
+                <dd>{data.revision || t("admin.pendingRevision")}</dd>
               </div>
               <div>
-                <dt>Diagnostics</dt>
-                <dd>{data.diagnostics?.detectorTracing === true ? "Detector tracing on" : "Off"}</dd>
+                <dt>{t("admin.diagnostics")}</dt>
+                <dd>{data.diagnostics?.detectorTracing === true ? t("admin.tracingOn") : t("admin.tracingOff")}</dd>
               </div>
             </dl>
           </aside>
@@ -59,10 +65,10 @@ export function ServiceStatusPage({ data }: { data: Record<string, any> }) {
 export function AdminSetupPage({ data }: { data: Record<string, any> }) {
   const detailed = data.detailed === true;
   const checks = [
-    ["Health", data.healthUrl],
-    ["LTI configuration", data.ltiConfigUrl],
-    ["Public signing keys", data.jwksUrl],
-    ["Canvas detector script", data.detectorUrl]
+    [t("admin.health"), data.healthUrl],
+    [t("admin.ltiConfig"), data.ltiConfigUrl],
+    [t("admin.publicKeys"), data.jwksUrl],
+    [t("admin.detectorScript"), data.detectorUrl]
   ].filter((entry): entry is [string, string] => typeof entry[1] === "string");
 
   return (
@@ -71,23 +77,20 @@ export function AdminSetupPage({ data }: { data: Record<string, any> }) {
         <div className="topbar-title">
           <BrandMark />
           <div>
-            <h1>Safe Online Exam setup</h1>
-            <p>A role-by-role rollout guide for the Canvas integration.</p>
+            <h1>{t("admin.setupTitle")}</h1>
+            <p>{t("admin.setupSubtitle")}</p>
           </div>
         </div>
         <a className="button secondary" href={detailed ? "/setup" : "/setup/guide"}>
-          <BookOpen size={16} /> {detailed ? "Setup overview" : "Detailed guide"}
+          <BookOpen size={16} /> {detailed ? t("admin.setupOverview") : t("admin.detailedGuide")}
         </a>
       </header>
 
       <section className="onboarding-card admin-intro" aria-labelledby="setup-start-title">
         <div>
-          <span className="section-kicker">Start here</span>
-          <h2 id="setup-start-title">Each role completes a different part of setup</h2>
-          <p>
-            These checks confirm this service is reachable. Canvas installation, Developer Key scopes, and theme
-            activation still need an administrator to verify in Canvas.
-          </p>
+          <span className="section-kicker">{t("admin.startHere")}</span>
+          <h2 id="setup-start-title">{t("admin.setupRolesTitle")}</h2>
+          <p>{t("admin.checksHelp")}</p>
         </div>
         <div className="setup-link-list">
           {checks.map(([label, href]) => (
@@ -98,68 +101,42 @@ export function AdminSetupPage({ data }: { data: Record<string, any> }) {
         </div>
       </section>
 
-      <section className="setup-role-grid" aria-label="Setup responsibilities">
+      <section className="setup-role-grid" aria-label={t("admin.setupResponsibilities")}>
         <article className="work-surface setup-role-card">
-          <span className="section-kicker">Role</span>
-          <h2>Canvas administrator</h2>
-          <strong>Install and verify</strong>
-          <p>
-            Create the API and LTI Developer Keys, install by Client ID at the root account, verify the account and
-            course navigation placements, record the deployment ID, and add the detector script to the active Canvas
-            theme.
-          </p>
-          <strong>Required administrator scopes</strong>
-          <code>accounts, account courses, permissions, and course details</code>
-          <strong>Required student scope</strong>
+          <span className="section-kicker">{t("admin.role")}</span>
+          <h2>{t("admin.canvasAdmin")}</h2>
+          <strong>{t("admin.installVerify")}</strong>
+          <p>{t("admin.adminSetupHelp")}</p>
+          <strong>{t("admin.adminScopes")}</strong>
+          <code>{t("admin.scopeDescription")}</code>
+          <strong>{t("admin.studentScope")}</strong>
           <code>url:GET|/api/v1/login/session_token</code>
         </article>
         <article className="work-surface setup-role-card">
-          <span className="section-kicker">Role</span>
-          <h2>Instructor</h2>
-          <strong>Prepare each course</strong>
-          <p>
-            Launch the course tool, connect Canvas, set the exit-password policy, choose course tools, then enable the
-            intended quizzes.
-          </p>
+          <span className="section-kicker">{t("admin.role")}</span>
+          <h2>{t("admin.instructor")}</h2>
+          <strong>{t("admin.prepareCourse")}</strong>
+          <p>{t("admin.instructorSetupHelp")}</p>
         </article>
         <article className="work-surface setup-role-card">
-          <span className="section-kicker">Role</span>
-          <h2>Student</h2>
-          <strong>Connect and check</strong>
-          <p>
-            Connect Canvas once from course navigation. The optional setup check confirms that Safe Online Exam can open
-            the school configuration on that computer.
-          </p>
+          <span className="section-kicker">{t("admin.role")}</span>
+          <h2>{t("admin.student")}</h2>
+          <strong>{t("admin.connectCheck")}</strong>
+          <p>{t("admin.studentSetupHelp")}</p>
         </article>
       </section>
 
       {detailed && (
         <section className="work-surface setup-guide-detail">
-          <h2>Detailed rollout order</h2>
+          <h2>{t("admin.rolloutOrder")}</h2>
           <ol>
+            <li>{t("admin.deployStep")}</li>
             <li>
-              Deploy the service and open each public check above. Do not treat a passing service check as proof that
-              Canvas installation is complete.
+              {t("admin.apiKeyStep")} <code>{data.toolUrl}/api/oauth2callback</code>.
             </li>
-            <li>
-              Create the Canvas API Developer Key with the complete application scope set, including the quiz
-              access-code, root-account discovery, permissions, course-details, and student session-token scopes. Then
-              configure the OAuth callback at <code>{data.toolUrl}/api/oauth2callback</code>.
-            </li>
-            <li>
-              Create or refresh the LTI 1.3 Developer Key from the public LTI configuration URL, install it by Client ID
-              at the root account, verify both navigation placements, and store the Canvas deployment ID in the
-              deployment configuration.
-            </li>
-            <li>
-              Open the administrator dashboard, complete its separate OAuth grant, and test course refresh, secret
-              reveal, reset, code rotation, course connection, and tool rollout in a non-production course.
-            </li>
-            <li>
-              Load the detector script through the active Canvas theme. Then have an instructor configure course
-              defaults and a student complete connection, setup check, and a real Safe Online Exam launch before broader
-              rollout.
-            </li>
+            <li>{t("admin.ltiStep")}</li>
+            <li>{t("admin.adminTestStep")}</li>
+            <li>{t("admin.detectorStep")}</li>
           </ol>
         </section>
       )}

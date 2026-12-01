@@ -1,3 +1,5 @@
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { Shield } from "lucide-react";
 import clsx from "clsx";
 import type { RevealedSecrets } from "../../types.js";
@@ -16,10 +18,12 @@ export function SecretPanel({ secret, compact = false }: { secret?: RevealedSecr
           </span>
         ))
       ) : (
-        <span>No passwords configured.</span>
+        <span>{t("admin.secretEmpty")}</span>
       )}
       <small className="admin-secret-expiry">
-        Hidden automatically in {Math.max(0, Math.ceil((secret.expiresAt - Date.now()) / 1000))}s
+        {formatMessage("admin.secretExpiry", {
+          seconds: Math.max(0, Math.ceil((secret.expiresAt - Date.now()) / 1000))
+        })}
       </small>
     </div>
   );

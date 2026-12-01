@@ -1,3 +1,5 @@
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { AlertCircle, Calculator, ChevronDown, PlayCircle, Plus, RefreshCw, Save, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -55,7 +57,7 @@ export function AdminConnectCoursesDialog({
       setCourses((current) => (append ? [...current, ...(body.courses || [])] : body.courses || []));
       setNextCursor(body.nextCursor || null);
     } catch (value) {
-      setError(errorMessage(value, "Active Canvas courses could not be loaded."));
+      setError(errorMessage(value, t("admin.catalogError")));
     } finally {
       setLoading(false);
     }
@@ -92,7 +94,12 @@ export function AdminConnectCoursesDialog({
         setError(
           failures
             .slice(0, 4)
-            .map((failure: any) => `Course ${failure.courseId}: ${failure.error || "could not connect"}`)
+            .map((failure: any) =>
+              formatMessage("admin.connectFailureDetail", {
+                id: failure.courseId,
+                error: failure.error || t("admin.connectFailure")
+              })
+            )
             .join(" ")
         );
       }
@@ -100,7 +107,7 @@ export function AdminConnectCoursesDialog({
         await onConnected();
       }
     } catch (value) {
-      setError(errorMessage(value, "The selected courses could not be connected."));
+      setError(errorMessage(value, t("admin.connectError")));
     } finally {
       setSaving(false);
     }
@@ -116,18 +123,24 @@ export function AdminConnectCoursesDialog({
       >
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">Course connections</span>
-            <h2 id="connect-title">Connect Canvas courses</h2>
+            <span className="section-kicker">{t("admin.connections")}</span>
+            <h2 id="connect-title">{t("admin.connectCanvas")}</h2>
           </div>
-          <button ref={closeButtonRef} className="icon-button" type="button" onClick={onClose} aria-label="Close">
+          <button
+            ref={closeButtonRef}
+            className="icon-button"
+            type="button"
+            onClick={onClose}
+            aria-label={t("common.close")}
+          >
             <X size={17} />
           </button>
         </header>
         <div className="admin-connect-filters">
           <label>
-            Term
+            {t("admin.term")}
             <select value={termId} onChange={(event) => setTermId(event.target.value)}>
-              <option value="">All non-completed terms</option>
+              <option value="">{t("admin.allTerms")}</option>
               {terms.map((term) => (
                 <option value={term.id} key={term.id}>
                   {term.name}
@@ -136,13 +149,13 @@ export function AdminConnectCoursesDialog({
             </select>
           </label>
           <label className="admin-connect-search">
-            Search active courses
+            {t("admin.searchActive")}
             <span className="search">
               <Search size={16} />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Name, code, teacher, SIS ID, or Canvas ID"
+                placeholder={t("admin.catalogSearchPlaceholder")}
               />
             </span>
           </label>
@@ -152,7 +165,7 @@ export function AdminConnectCoursesDialog({
               checked={includeUnpublished}
               onChange={(event) => setIncludeUnpublished(event.target.checked)}
             />
-            Include unpublished course shells
+            {t("admin.includeUnpublished")}
           </label>
         </div>
         <div className="admin-connect-results">
@@ -174,18 +187,19 @@ export function AdminConnectCoursesDialog({
               <span>
                 <strong>{course.name}</strong>
                 <small>
-                  {course.courseCode || `Course ${course.id}`} · {course.termName || "No term"}
+                  {course.courseCode || formatMessage("admin.courseId", { id: course.id })} ·{" "}
+                  {course.termName || t("admin.noTerm")}
                 </small>
               </span>
-              {course.connected && <em>Connected</em>}
+              {course.connected && <em>{t("admin.connected")}</em>}
             </label>
           ))}
           {loading && (
             <div className="admin-loading">
-              <RefreshCw className="spin" size={17} /> Loading courses…
+              <RefreshCw className="spin" size={17} /> {t("admin.loadingCatalog")}
             </div>
           )}
-          {!loading && !courses.length && <div className="empty-line">No active courses match these filters.</div>}
+          {!loading && !courses.length && <div className="empty-line">{t("admin.noMatchingActive")}</div>}
           {nextCursor && (
             <button
               className="button secondary"
@@ -193,13 +207,13 @@ export function AdminConnectCoursesDialog({
               disabled={loading}
               onClick={() => void loadCatalog(true, nextCursor)}
             >
-              <ChevronDown size={15} /> Load more
+              <ChevronDown size={15} /> {t("admin.loadMore")}
             </button>
           )}
         </div>
         <div className="admin-direct-connect">
-          <strong>Connect by URL or ID</strong>
-          <small>Paste one or more Canvas course URLs or IDs, separated by spaces or new lines.</small>
+          <strong>{t("admin.connectById")}</strong>
+          <small>{t("admin.connectByIdHelp")}</small>
           <div>
             <textarea
               value={directInput}
@@ -212,7 +226,7 @@ export function AdminConnectCoursesDialog({
               disabled={saving || !directInput.trim()}
               onClick={() => void connect()}
             >
-              Connect entered courses
+              {t("admin.connectEntered")}
             </button>
           </div>
         </div>
@@ -223,7 +237,7 @@ export function AdminConnectCoursesDialog({
         )}
         <footer className="dialog-actions">
           <button className="button secondary" type="button" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             className="button primary"
@@ -231,7 +245,8 @@ export function AdminConnectCoursesDialog({
             disabled={saving || selected.size === 0}
             onClick={() => void connect([...selected])}
           >
-            <Plus size={16} /> {saving ? "Connecting…" : `Connect selected (${selected.size})`}
+            <Plus size={16} />{" "}
+            {saving ? t("admin.connecting") : formatMessage("admin.connectSelected", { count: selected.size })}
           </button>
         </footer>
       </section>
@@ -274,7 +289,7 @@ export function AdminPresetRolloutDialog({
       setLoading(false);
     };
     void loadAll().catch((value) => {
-      setError(errorMessage(value, "Connected courses could not be loaded."));
+      setError(errorMessage(value, t("admin.connectedLoadError")));
       setLoading(false);
     });
   }, []);
@@ -288,7 +303,7 @@ export function AdminPresetRolloutDialog({
     try {
       await onApply(assigned, all, [...selected]);
     } catch (value) {
-      setError(errorMessage(value, "The course rollout could not be completed."));
+      setError(errorMessage(value, t("admin.rolloutError")));
     } finally {
       setSaving(false);
     }
@@ -304,20 +319,26 @@ export function AdminPresetRolloutDialog({
       >
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">Institution exam tool</span>
-            <h2 id="rollout-title">Assign {preset.name}</h2>
+            <span className="section-kicker">{t("admin.institutionTool")}</span>
+            <h2 id="rollout-title">{formatMessage("admin.assignNamed", { name: preset.name })}</h2>
           </div>
-          <button ref={closeButtonRef} className="icon-button" type="button" onClick={onClose} aria-label="Close">
+          <button
+            ref={closeButtonRef}
+            className="icon-button"
+            type="button"
+            onClick={onClose}
+            aria-label={t("common.close")}
+          >
             <X size={17} />
           </button>
         </header>
         <div className="admin-rollout-controls">
           <div className="segmented">
             <button className={clsx(assigned && "active")} type="button" onClick={() => setAssigned(true)}>
-              Assign
+              {t("admin.assignAction")}
             </button>
             <button className={clsx(!assigned && "active")} type="button" onClick={() => setAssigned(false)}>
-              Remove
+              {t("admin.removeAction")}
             </button>
           </div>
           <div className="search">
@@ -325,7 +346,7 @@ export function AdminPresetRolloutDialog({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter connected courses"
+              placeholder={t("admin.filterConnected")}
             />
           </div>
         </div>
@@ -346,14 +367,14 @@ export function AdminPresetRolloutDialog({
               />
               <span>
                 <strong>{course.name}</strong>
-                <small>{course.courseCode || `Course ${course.id}`}</small>
+                <small>{course.courseCode || formatMessage("admin.courseId", { id: course.id })}</small>
               </span>
-              {preset.assignedCourseIds.includes(course.id) && <em>Currently assigned</em>}
+              {preset.assignedCourseIds.includes(course.id) && <em>{t("admin.currentlyAssigned")}</em>}
             </label>
           ))}
           {loading && (
             <div className="admin-loading">
-              <RefreshCw className="spin" size={17} /> Loading courses…
+              <RefreshCw className="spin" size={17} /> {t("admin.loadingCatalog")}
             </div>
           )}
         </div>
@@ -364,7 +385,7 @@ export function AdminPresetRolloutDialog({
         )}
         <footer className="dialog-actions admin-rollout-actions">
           <button className="button secondary" type="button" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             className="button secondary"
@@ -372,7 +393,7 @@ export function AdminPresetRolloutDialog({
             disabled={saving || loading}
             onClick={() => void apply(true)}
           >
-            {assigned ? "Assign to all connected courses" : "Remove from all connected courses"}
+            {assigned ? t("admin.assignAll") : t("admin.removeAll")}
           </button>
           <button
             className="button primary"
@@ -380,7 +401,9 @@ export function AdminPresetRolloutDialog({
             disabled={saving || selected.size === 0}
             onClick={() => void apply(false)}
           >
-            {saving ? "Applying…" : `${assigned ? "Assign" : "Remove"} selected (${selected.size})`}
+            {saving
+              ? t("admin.applying")
+              : formatMessage(assigned ? "admin.assignSelected" : "admin.removeSelected", { count: selected.size })}
           </button>
         </footer>
       </section>
@@ -419,7 +442,7 @@ export function AdminToolPresetDialog({
     const toolError = externalToolsValidationMessage([tool]);
     if (toolError) {
       setShowToolValidationErrors(true);
-      setError(`Fix this tool before saving: ${toolError}`);
+      setError(formatMessage("admin.fixTool", { error: toolError }));
       setSaving(false);
       return;
     }
@@ -437,7 +460,7 @@ export function AdminToolPresetDialog({
         }
       });
     } catch (value) {
-      setError(errorMessage(value, "The school tool preset could not be saved."));
+      setError(errorMessage(value, t("admin.presetSaveError")));
     } finally {
       setSaving(false);
     }
@@ -448,15 +471,17 @@ export function AdminToolPresetDialog({
       <section className="dialog large" role="dialog" aria-modal="true" aria-labelledby="admin-preset-title">
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">School exam tool</span>
-            <h2 id="admin-preset-title">{preset ? `Edit ${preset.name}` : "Create tool preset"}</h2>
+            <span className="section-kicker">{t("admin.schoolTool")}</span>
+            <h2 id="admin-preset-title">
+              {preset ? formatMessage("admin.editNamed", { name: preset.name }) : t("admin.createPreset")}
+            </h2>
           </div>
           <button
             ref={closeButtonRef}
             className="icon-button"
             type="button"
             onClick={onClose}
-            aria-label="Close tool preset"
+            aria-label={t("admin.closePreset")}
           >
             <X size={17} />
           </button>
@@ -464,7 +489,7 @@ export function AdminToolPresetDialog({
         <div className="settings-stack">
           <section className="settings-section admin-preset-editor">
             <div className="admin-preset-templates">
-              <strong>Start from an approved template</strong>
+              <strong>{t("admin.approvedTemplate")}</strong>
               <div>
                 {EXTERNAL_TOOL_PRESETS.map((template) => (
                   <button
@@ -487,45 +512,41 @@ export function AdminToolPresetDialog({
                     setTool(newYoutubeVideoTool("school-preset-template"));
                   }}
                 >
-                  <PlayCircle size={14} /> YouTube video
+                  <PlayCircle size={14} /> {t("admin.youtubeVideo")}
                 </button>
               </div>
             </div>
             <div className="tool-custom-fields">
               <label>
-                Preset name
+                {t("admin.presetName")}
                 <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />
               </label>
               <label>
-                {youtubeVideo ? "YouTube video link" : "Start page"}
+                {youtubeVideo ? t("admin.videoLink") : t("admin.startPage")}
                 <input
                   value={tool.url}
                   aria-invalid={!!startUrlError}
                   onChange={(event) => setTool((current) => ({ ...current, url: event.target.value }))}
-                  placeholder={youtubeVideo ? "Paste a YouTube link" : "https://www.desmos.com/calculator"}
+                  placeholder={youtubeVideo ? t("admin.pasteVideo") : "https://www.desmos.com/calculator"}
                 />
-                <small>
-                  {youtubeVideo
-                    ? "Paste a watch, share, Shorts, or embed link. Students get only the video player; YouTube sign-in and browsing stay blocked."
-                    : "This is the page students open. It is always allowed exactly as entered."}
-                </small>
+                <small>{youtubeVideo ? t("admin.videoHelp") : t("admin.startPageHelp")}</small>
                 {startUrlError && <small className="field-error">{startUrlError}</small>}
               </label>
             </div>
             <label>
-              Teacher-facing description
+              {t("admin.teacherDescription")}
               <input
                 value={description}
                 maxLength={240}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Approved graphing calculator"
+                placeholder={t("admin.descriptionPlaceholder")}
               />
             </label>
             {!youtubeVideo && (
               <div className="tool-access-heading">
                 <div>
-                  <strong>Extra pages students can use</strong>
-                  <small>Add a page, file, or website only when this tool needs it after opening.</small>
+                  <strong>{t("admin.extraPages")}</strong>
+                  <small>{t("admin.extraPagesHelp")}</small>
                 </div>
                 <button
                   className="button secondary small"
@@ -537,18 +558,16 @@ export function AdminToolPresetDialog({
                     }))
                   }
                 >
-                  <Plus size={14} /> Add location
+                  <Plus size={14} /> {t("admin.addLocation")}
                 </button>
               </div>
             )}
             <p className="tool-launch-url">
-              <span>{youtubeVideo ? "Video player" : "Start page"}</span>
-              <code>{tool.url || "Add a secure https:// address"}</code>
+              <span>{youtubeVideo ? t("admin.videoPlayer") : t("admin.startPage")}</span>
+              <code>{tool.url || t("admin.secureAddress")}</code>
             </p>
             {youtubeVideo ? (
-              <p className="tool-blocked-note">
-                Only this public video and the player resources it requires are available.
-              </p>
+              <p className="tool-blocked-note">{t("admin.videoRestriction")}</p>
             ) : (
               (tool.allowedRules || []).map((rule) => (
                 <ToolAccessRuleEditor
@@ -583,7 +602,7 @@ export function AdminToolPresetDialog({
         )}
         <footer className="dialog-actions">
           <button className="button secondary" type="button" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button
             className="button primary"
@@ -591,7 +610,7 @@ export function AdminToolPresetDialog({
             disabled={saving || !name.trim() || !tool.url.trim()}
             onClick={() => void save()}
           >
-            <Save size={16} /> {saving ? "Saving…" : "Save preset"}
+            <Save size={16} /> {saving ? t("admin.saving") : t("admin.savePreset")}
           </button>
         </footer>
       </section>
