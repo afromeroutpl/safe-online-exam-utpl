@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { readBootstrap } from "./lib/bootstrap.js";
+import { useTranslator } from "./lib/i18n.js";
 
 const AdminDashboard = lazy(async () => ({
   default: (await import("./features/admin/dashboard.js")).AdminDashboard
@@ -101,8 +102,10 @@ function renderView() {
 }
 
 function AppLoadingPage() {
+  const t = useTranslator();
+
   return (
-    <main className="seb-app-loading" role="status" aria-live="polite" aria-label="Loading Safe Online Exam">
+    <main className="seb-app-loading" role="status" aria-live="polite" aria-label={t("common.appLoading")}>
       <section className="seb-app-loading__card">
         <div className="seb-app-loading__heading" />
         <div className="seb-app-loading__line" />

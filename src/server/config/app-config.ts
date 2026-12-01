@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { resolveLocale, type Locale } from "../../shared/i18n/index.js";
 import {
   oauthTokenEncryptionSettingsError,
   type OAuthTokenEncryptionMode,
@@ -36,6 +37,7 @@ export function usesSourceKnownLocalOAuthTokenKey(settings: OAuthTokenEncryption
 export interface AppConfigSnapshot {
   profile: AppProfile;
   port: number;
+  locale: Locale;
   testbed: {
     enabled: boolean;
     sourceCommitSha?: string;
@@ -158,6 +160,10 @@ export class AppConfig {
   }
 }
 
+export function resolveAppLocale(env: NodeJS.ProcessEnv = process.env): Locale {
+  return resolveLocale(env.APP_DEFAULT_LOCALE);
+}
+
 export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
   const profile = resolveProfile(env);
   const canvasDomain = normalizeCanvasDomain(
@@ -170,6 +176,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
   return {
     profile,
     port: parseInteger(env.PORT, 8080),
+    locale: resolveAppLocale(env),
     testbed: {
       enabled: parseBoolean(env.DEV_TESTBED_ENABLED, false),
       sourceCommitSha: firstPresent(env.SOURCE_COMMIT_SHA),

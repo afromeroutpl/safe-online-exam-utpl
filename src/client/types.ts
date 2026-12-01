@@ -1,7 +1,9 @@
 import type { ExternalToolConfig } from "../shared/models.js";
+import type { Locale } from "../shared/i18n/index.js";
 
 export interface BootstrapPayload {
   view: string;
+  locale?: Locale;
   data: Record<string, any>;
 }
 
