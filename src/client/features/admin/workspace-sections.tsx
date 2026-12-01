@@ -15,30 +15,32 @@ import {
   Unlock
 } from "lucide-react";
 import clsx from "clsx";
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { SecretPanel } from "./secret-panel.js";
 import type { AdminCourseView, AdminOverview, AdminToolPresetView, RevealedSecrets } from "../../types.js";
 
 function adminReadinessLabel(status?: string): string {
   switch (status) {
     case "ready":
-      return "Ready";
+      return t("admin.readiness.ready");
     case "configured_unpublished":
-      return "Configured — unpublished";
+      return t("admin.readiness.unpublished");
     case "not_yet_open":
-      return "Configured — opens later";
+      return t("admin.readiness.later");
     case "closed":
-      return "Configured — closed";
+      return t("admin.readiness.closed");
     case "publication_conflict":
-      return "Configured — review Canvas status";
+      return t("admin.readiness.conflict");
     case "publication_unknown":
     case "canvas_stale":
-      return "Configured — refresh needed";
+      return t("admin.readiness.refresh");
     case "canvas_missing":
-      return "Configured — not found in Canvas";
+      return t("admin.readiness.missing");
     case "settings_incomplete":
-      return "Configured — finish setup";
+      return t("admin.readiness.incomplete");
     default:
-      return "Configured — not ready";
+      return t("admin.readiness.notReady");
   }
 }
 
@@ -96,10 +98,10 @@ export function AdminCoursesSection({
         <div className="admin-sidebar-heading">
           <div>
             <span className="section-kicker">Safe Online Exam</span>
-            <h2>Configured courses</h2>
+            <h2>{t("admin.configuredCourses")}</h2>
           </div>
           <button className="button primary small" type="button" onClick={onConnect}>
-            <Plus size={14} /> Connect
+            <Plus size={14} /> {t("common.connect")}
           </button>
         </div>
         <div className="search admin-search">
@@ -107,19 +109,19 @@ export function AdminCoursesSection({
           <input
             value={query}
             onChange={(event) => onQuery(event.target.value)}
-            placeholder="Search name, code, teacher, term, or ID"
-            aria-label="Search configured courses"
+            placeholder={t("admin.searchCoursesFull")}
+            aria-label={t("admin.searchConfigured")}
           />
         </div>
         <div className="admin-course-scope-controls">
           <label>
-            Operational term
+            {t("admin.operationalTerm")}
             <select
               value={overview?.operationalTerm?.id || ""}
               disabled={isBusy("operational-term") || !overview?.terms?.length}
               onChange={(event) => onOperationalTerm(event.target.value)}
             >
-              {!overview?.terms?.length && <option value="">No active Canvas terms</option>}
+              {!overview?.terms?.length && <option value="">{t("admin.noActiveTerms")}</option>}
               {(overview?.terms || []).map((term) => (
                 <option value={term.id} key={term.id}>
                   {term.name}
@@ -129,22 +131,22 @@ export function AdminCoursesSection({
           </label>
           <label className="checkbox-line compact">
             <input type="checkbox" checked={includePast} onChange={(event) => onIncludePast(event.target.checked)} />
-            Show past and other courses
+            {t("admin.showPastCourses")}
           </label>
         </div>
         <div className="admin-course-list">
           {loading && !overview && (
             <div className="admin-loading">
-              <RefreshCw className="spin" size={18} /> Loading configured courses…
+              <RefreshCw className="spin" size={18} /> {t("admin.loadingCourses")}
             </div>
           )}
           {!loading && !courses.length && (
             <div className="empty-line">
               {query
-                ? "No matching configured courses."
+                ? t("admin.noMatchingCourses")
                 : includePast
-                  ? "No courses have configured Safe Online Exam yet."
-                  : "No configured courses are active in the operational term."}
+                  ? t("admin.noConfiguredCourses")
+                  : t("admin.noActiveConfiguredCourses")}
             </div>
           )}
           {courses.map((course) => (
@@ -156,11 +158,14 @@ export function AdminCoursesSection({
             >
               <span>
                 <strong>{course.name}</strong>
-                <small>{course.courseCode || `Course ${course.id}`}</small>
+                <small>{course.courseCode || formatMessage("admin.courseId", { id: course.id })}</small>
               </span>
               <span
                 className={clsx("admin-count", course.enabledAssessmentCount > 0 && "active")}
-                title={`${course.enabledAssessmentCount} of ${course.assessmentCount} assessments require Safe Online Exam`}
+                title={formatMessage("admin.assessmentCountTitle", {
+                  enabled: course.enabledAssessmentCount,
+                  total: course.assessmentCount
+                })}
               >
                 {course.enabledAssessmentCount}/{course.assessmentCount}
               </span>
@@ -173,7 +178,7 @@ export function AdminCoursesSection({
               disabled={isBusy("courses:more")}
               onClick={onLoadMore}
             >
-              <ChevronDown size={15} /> {isBusy("courses:more") ? "Loading…" : "Load more courses"}
+              <ChevronDown size={15} /> {isBusy("courses:more") ? t("admin.loadingMore") : t("admin.loadMoreCourses")}
             </button>
           )}
         </div>
@@ -184,10 +189,10 @@ export function AdminCoursesSection({
           <>
             <div className="admin-detail-header">
               <div>
-                <span className="section-kicker">Course {selectedCourse.id}</span>
+                <span className="section-kicker">{formatMessage("admin.courseId", { id: selectedCourse.id })}</span>
                 <h2>{selectedCourse.name}</h2>
                 <p>
-                  {selectedCourse.courseCode || "No course code"} ·{" "}
+                  {selectedCourse.courseCode || t("admin.noCourseCode")} ·{" "}
                   {adminCourseStateLabel(selectedCourse.workflowState)}
                 </p>
               </div>
@@ -203,7 +208,7 @@ export function AdminCoursesSection({
                     )
                   }
                 >
-                  <KeyRound size={15} /> Course passwords
+                  <KeyRound size={15} /> {t("admin.coursePasswords")}
                 </button>
                 <button
                   className="button secondary compact"
@@ -211,7 +216,7 @@ export function AdminCoursesSection({
                   disabled={isBusy(`rotate-password:${selectedCourse.id}`)}
                   onClick={() => onRotateCourseQuitPassword(selectedCourse)}
                 >
-                  <RefreshCw size={15} /> Rotate exit password
+                  <RefreshCw size={15} /> {t("admin.rotateExit")}
                 </button>
                 <button
                   className="button primary compact"
@@ -222,12 +227,12 @@ export function AdminCoursesSection({
                       `refresh:${selectedCourse.id}`,
                       `/api/admin/courses/${encodeURIComponent(selectedCourse.id)}/refresh`,
                       { method: "POST" },
-                      "Course content refreshed from Canvas."
+                      t("admin.courseRefreshed")
                     )
                   }
                 >
-                  <RefreshCw className={isBusy(`refresh:${selectedCourse.id}`) ? "spin" : ""} size={15} /> Refresh
-                  course
+                  <RefreshCw className={isBusy(`refresh:${selectedCourse.id}`) ? "spin" : ""} size={15} />{" "}
+                  {t("admin.refreshCourse")}
                 </button>
                 <button
                   className="button danger compact"
@@ -235,7 +240,7 @@ export function AdminCoursesSection({
                   disabled={isBusy(`reset-course:${selectedCourse.id}`)}
                   onClick={() => onResetCourse(selectedCourse)}
                 >
-                  <Trash2 size={15} /> Reset course
+                  <Trash2 size={15} /> {t("admin.resetCourse")}
                 </button>
               </div>
             </div>
@@ -244,11 +249,14 @@ export function AdminCoursesSection({
               <section className="admin-course-presets">
                 <div className="admin-course-presets-heading">
                   <div>
-                    <strong>Approved tools for this course</strong>
-                    <small>Assigned tools are available to instructors course-wide and for individual quizzes.</small>
+                    <strong>{t("admin.approvedToolsCourse")}</strong>
+                    <small>{t("admin.assignedToolsDescription")}</small>
                   </div>
                   <span>
-                    {selectedCourse.adminToolPresetIds?.length || 0} of {overview.toolPresets.length} assigned
+                    {formatMessage("admin.toolAssignmentCount", {
+                      assigned: selectedCourse.adminToolPresetIds?.length || 0,
+                      total: overview.toolPresets.length
+                    })}
                   </span>
                 </div>
                 <div className="admin-course-preset-list">
@@ -266,8 +274,8 @@ export function AdminCoursesSection({
                               `/api/admin/tool-presets/${encodeURIComponent(preset.id)}/courses/${encodeURIComponent(selectedCourse.id)}`,
                               { method: "PUT", body: JSON.stringify({ assigned: event.target.checked }) },
                               event.target.checked
-                                ? `${preset.name} is now available in this course.`
-                                : `${preset.name} was removed from this course.`
+                                ? formatMessage("admin.toolNowAvailable", { name: preset.name })
+                                : formatMessage("admin.toolRemoved", { name: preset.name })
                             )
                           }
                         />
@@ -279,7 +287,7 @@ export function AdminCoursesSection({
                           <small>{preset.tool.url}</small>
                         </span>
                         <span className={clsx("admin-assignment-state", assigned && "assigned")}>
-                          {assigned ? "Assigned" : "Available"}
+                          {assigned ? t("admin.assigned") : t("admin.availableTool")}
                         </span>
                       </label>
                     );
@@ -289,10 +297,13 @@ export function AdminCoursesSection({
             )}
             <div className="admin-assessment-heading">
               <div>
-                <h3>Assessments</h3>
+                <h3>{t("admin.assessments")}</h3>
               </div>
               <span>
-                {selectedCourse.enabledAssessmentCount} configured · {selectedCourse.assessmentCount} total
+                {formatMessage("admin.assessmentSummary", {
+                  enabled: selectedCourse.enabledAssessmentCount,
+                  total: selectedCourse.assessmentCount
+                })}
               </span>
             </div>
             <div className="admin-assessment-list">
@@ -311,16 +322,16 @@ export function AdminCoursesSection({
                       <div>
                         <strong>{assessment.title}</strong>
                         <small>
-                          {assessment.contentType === "NEW_QUIZ" ? "New Quiz" : "Classic Quiz"} ·{" "}
+                          {assessment.contentType === "NEW_QUIZ" ? t("admin.newQuiz") : t("admin.classicQuiz")} ·{" "}
                           {assessment.publicationStatus === "conflict"
-                            ? "Canvas status needs review"
+                            ? t("admin.canvasStatusReview")
                             : assessment.publicationStatus === "unknown"
-                              ? "Canvas status unavailable"
+                              ? t("admin.canvasStatusUnavailable")
                               : assessment.published === true
-                                ? "Published"
+                                ? t("admin.published")
                                 : assessment.published === false
-                                  ? "Unpublished"
-                                  : "Canvas status unavailable"}
+                                  ? t("admin.unpublished")
+                                  : t("admin.canvasStatusUnavailable")}
                           {assessment.sebRequired ? ` · ${adminReadinessLabel(assessment.readinessStatus)}` : ""}
                         </small>
                       </div>
@@ -328,7 +339,7 @@ export function AdminCoursesSection({
                     <div className="admin-assessment-actions">
                       <span className={clsx("status-pill", assessment.sebRequired ? "enabled" : "disabled")}>
                         {assessment.sebRequired ? <ShieldCheck size={13} /> : <Shield size={13} />}
-                        {assessment.sebRequired ? "Requires Safe Exam Browser" : "Browser not required"}
+                        {assessment.sebRequired ? t("admin.requiresSeb") : t("admin.browserNotRequired")}
                       </span>
                       {assessment.sebRequired ? (
                         <>
@@ -338,7 +349,7 @@ export function AdminCoursesSection({
                             disabled={isBusy(secretKey)}
                             onClick={() => onReveal(secretKey, `${route}/passwords/reveal`)}
                           >
-                            <Eye size={15} /> Reveal passwords
+                            <Eye size={15} /> {t("admin.revealPasswords")}
                           </button>
                           <button
                             className="button secondary compact"
@@ -349,29 +360,27 @@ export function AdminCoursesSection({
                                 `reset:${assessment.id}`,
                                 `${route}/reset-defaults`,
                                 { method: "POST" },
-                                "Assessment reset to the course defaults."
+                                t("admin.assessmentReset")
                               )
                             }
                           >
-                            <RefreshCw size={15} /> Reset settings
+                            <RefreshCw size={15} /> {t("admin.resetSettings")}
                           </button>
                           <button
                             className="button secondary compact"
                             type="button"
                             disabled={isBusy(`reset-password:${assessment.id}`)}
                             onClick={() =>
-                              window.confirm(
-                                "Reset this assessment’s exit password to the current course or managed default?"
-                              ) &&
+                              window.confirm(t("admin.confirm.resetExit")) &&
                               onMutate(
                                 `reset-password:${assessment.id}`,
                                 `${route}/quit-password/reset`,
                                 { method: "POST" },
-                                "Assessment exit password reset to the course default."
+                                t("admin.assessmentExitReset")
                               )
                             }
                           >
-                            <KeyRound size={15} /> Reset exit password
+                            <KeyRound size={15} /> {t("admin.resetExit")}
                           </button>
                           <button
                             className="button secondary compact"
@@ -382,11 +391,11 @@ export function AdminCoursesSection({
                                 `code:${assessment.id}`,
                                 `${route}/regenerate-code`,
                                 { method: "POST" },
-                                "Canvas access code rotated."
+                                t("admin.accessCodeRotated")
                               )
                             }
                           >
-                            <KeyRound size={15} /> Rotate access code
+                            <KeyRound size={15} /> {t("admin.rotateAccessCode")}
                           </button>
                           <button
                             className="button danger compact"
@@ -397,11 +406,11 @@ export function AdminCoursesSection({
                                 `seb:${assessment.id}`,
                                 `${route}/seb`,
                                 { method: "PUT", body: JSON.stringify({ required: false }) },
-                                "Safe Online Exam disabled for this assessment."
+                                t("admin.assessmentDisabled")
                               )
                             }
                           >
-                            <Unlock size={15} /> Disable
+                            <Unlock size={15} /> {t("common.disable")}
                           </button>
                         </>
                       ) : (
@@ -414,11 +423,11 @@ export function AdminCoursesSection({
                               `seb:${assessment.id}`,
                               `${route}/seb`,
                               { method: "PUT", body: JSON.stringify({ required: true }) },
-                              "Safe Online Exam enabled for this assessment."
+                              t("admin.assessmentEnabled")
                             )
                           }
                         >
-                          <Lock size={15} /> Enable Safe Online Exam
+                          <Lock size={15} /> {t("admin.enableSeb")}
                         </button>
                       )}
                     </div>
@@ -429,8 +438,8 @@ export function AdminCoursesSection({
               {!selectedCourse.assessments?.length && (
                 <div className="empty-state">
                   <BookOpen size={28} />
-                  <strong>No synced assessments</strong>
-                  <span>Refresh this course to discover Classic Quizzes and New Quizzes.</span>
+                  <strong>{t("admin.noSyncedAssessments")}</strong>
+                  <span>{t("admin.refreshToDiscover")}</span>
                 </div>
               )}
             </div>
@@ -438,8 +447,8 @@ export function AdminCoursesSection({
         ) : (
           <div className="empty-state">
             <BookOpen size={30} />
-            <strong>Select a course</strong>
-            <span>Choose a Canvas course to inspect its Safe Online Exam configuration.</span>
+            <strong>{t("admin.selectCourse")}</strong>
+            <span>{t("admin.selectCourseHelp")}</span>
           </div>
         )}
       </div>
@@ -475,12 +484,12 @@ export function AdminInstitutionSection({
     >
       <div className="admin-page-heading">
         <div>
-          <span className="section-kicker">Institution-wide settings</span>
-          <h2>Approved exam tools</h2>
-          <p>Define trusted launch URLs and resource rules once, then assign each tool to the courses that need it.</p>
+          <span className="section-kicker">{t("admin.institutionWide")}</span>
+          <h2>{t("admin.approvedTools")}</h2>
+          <p>{t("admin.approvedToolsHelp")}</p>
         </div>
         <button className="button primary compact" type="button" onClick={onCreate}>
-          <Plus size={15} /> New exam tool
+          <Plus size={15} /> {t("admin.newExamTool")}
         </button>
       </div>
       <div className="admin-settings-section-heading">
@@ -488,10 +497,14 @@ export function AdminInstitutionSection({
           <Calculator size={18} />
         </div>
         <div>
-          <strong>Exam tool library</strong>
-          <small>Instructors can use assigned tools without entering domains or URL rules themselves.</small>
+          <strong>{t("admin.toolLibrary")}</strong>
+          <small>{t("admin.toolLibraryHelp")}</small>
         </div>
-        <span>{presets.length} tools</span>
+        <span>
+          {formatMessage(presets.length === 1 ? "admin.toolCountOne" : "admin.toolCountMany", {
+            count: presets.length
+          })}
+        </span>
       </div>
       <div className="admin-preset-grid">
         {presets.map((preset) => (
@@ -502,27 +515,34 @@ export function AdminInstitutionSection({
               </span>
               <div>
                 <strong>{preset.name}</strong>
-                <small>{preset.description || "No description"}</small>
+                <small>{preset.description || t("admin.noDescription")}</small>
               </div>
             </div>
             <div className="admin-preset-url">
-              <span>Launch URL</span>
+              <span>{t("admin.launchUrl")}</span>
               <code title={preset.tool.url}>{preset.tool.url}</code>
             </div>
             <footer className="admin-preset-card-footer">
               <div className="admin-preset-rollout-status">
                 <span>
                   <BookOpen size={14} />
-                  Assigned to {preset.assignedCourseCount} course{preset.assignedCourseCount === 1 ? "" : "s"}
+                  {formatMessage(
+                    preset.assignedCourseCount === 1 ? "admin.assignedCourseOne" : "admin.assignedCourseMany",
+                    { count: preset.assignedCourseCount }
+                  )}
                 </span>
-                {!!preset.pendingAssignmentCount && <small>{preset.pendingAssignmentCount} pending</small>}
+                {!!preset.pendingAssignmentCount && (
+                  <small>{formatMessage("admin.pendingAssignments", { count: preset.pendingAssignmentCount })}</small>
+                )}
                 {!!preset.failedAssignmentCount && (
-                  <small className="error">{preset.failedAssignmentCount} need retry</small>
+                  <small className="error">
+                    {formatMessage("admin.failedAssignments", { count: preset.failedAssignmentCount })}
+                  </small>
                 )}
               </div>
               <div className="admin-preset-actions">
                 <button className="button primary compact" type="button" onClick={() => onRollout(preset)}>
-                  <BookOpen size={15} /> Assign courses
+                  <BookOpen size={15} /> {t("admin.assignCourses")}
                 </button>
                 {!!preset.failedAssignmentCount && (
                   <button
@@ -531,11 +551,11 @@ export function AdminInstitutionSection({
                     disabled={isBusy(`retry-preset:${preset.id}`)}
                     onClick={() => onRetry(preset.id)}
                   >
-                    <RefreshCw size={15} /> Retry
+                    <RefreshCw size={15} /> {t("common.retry")}
                   </button>
                 )}
                 <button className="button secondary compact" type="button" onClick={() => onEdit(preset)}>
-                  <Settings size={15} /> Edit
+                  <Settings size={15} /> {t("common.edit")}
                 </button>
                 <button
                   className="button secondary danger compact"
@@ -543,7 +563,7 @@ export function AdminInstitutionSection({
                   disabled={isBusy(`delete-preset:${preset.id}`)}
                   onClick={() => onDelete(preset)}
                 >
-                  <Trash2 size={15} /> Delete
+                  <Trash2 size={15} /> {t("common.delete")}
                 </button>
               </div>
             </footer>
@@ -552,10 +572,10 @@ export function AdminInstitutionSection({
         {!presets.length && (
           <div className="empty-state admin-settings-empty">
             <Calculator size={30} />
-            <strong>No approved exam tools</strong>
-            <span>Create a tool for services such as Desmos or GeoGebra, then assign it from a course.</span>
+            <strong>{t("admin.noApprovedTools")}</strong>
+            <span>{t("admin.noApprovedToolsHelp")}</span>
             <button className="button primary compact" type="button" onClick={onCreate}>
-              <Plus size={15} /> Create first exam tool
+              <Plus size={15} /> {t("admin.createFirstTool")}
             </button>
           </div>
         )}
@@ -567,15 +587,15 @@ export function AdminInstitutionSection({
 function adminCourseStateLabel(state?: string | null): string {
   switch (state) {
     case "available":
-      return "Active";
+      return t("admin.courseActive");
     case "completed":
-      return "Completed";
+      return t("admin.courseCompleted");
     case "created":
     case "unpublished":
-      return "Unpublished";
+      return t("admin.unpublished");
     case "deleted":
-      return "Deleted";
+      return t("admin.courseDeleted");
     default:
-      return "Canvas status unavailable";
+      return t("admin.canvasStatusUnavailable");
   }
 }
