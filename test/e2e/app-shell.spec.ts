@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("opens a deferred Canvas login after native configuration proof", async ({ page }) => {
   const errors: string[] = [];
+  let posts = 0;
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -18,7 +19,10 @@ test("opens a deferred Canvas login after native configuration proof", async ({ 
     })
   );
   await page.route("**/seb/session/1/newquiz%3A1%3A2/test", async (route) => {
+    posts++;
     expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["x-soe-session-page-id"]).toBeTruthy();
+    expect(route.request().headers()["x-soe-session-request-id"]).toBeTruthy();
     expect(route.request().postDataJSON()).toEqual({ configKeyHash: "a".repeat(64) });
     await route.fulfill({
       json: { success: true, sessionUrl: "https://canvas.example.edu/courses/1/assignments/2?session_token=fresh" }
@@ -30,6 +34,7 @@ test("opens a deferred Canvas login after native configuration proof", async ({ 
   await page.goto("/deferred-session-preview");
   await expect(page.getByRole("heading", { name: "Canvas quiz ready" })).toBeVisible();
   await expect(page).toHaveURL("https://canvas.example.edu/courses/1/assignments/2?session_token=fresh");
+  expect(posts).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -48,7 +53,7 @@ test("shows expired startup recovery without a blank page or another login reque
   await expect(page.getByText(/return to Canvas, and start a new launch/u)).toBeVisible();
   expect(posts).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: `/private/tmp/canvas-seb-investigation/recovery-${info.project.name}.png` });
+  await page.screenshot({ path: info.outputPath("recovery.png") });
   expect(errors.filter((error) => !error.includes("410"))).toEqual([]);
 });
 
