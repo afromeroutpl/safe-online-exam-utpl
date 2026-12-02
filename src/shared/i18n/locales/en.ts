@@ -561,5 +561,209 @@ export const en = {
   "instructor.differentFromTheStartPassword": "Different from the start password",
   "instructor.differentFromTheExitPassword": "Different from the exit password",
   "instructor.enterACourseExitPasswordBeforeContinuing": "Enter a course exit password before continuing.",
-  "instructor.enterAStartPasswordBeforeContinuing": "Enter a start password before continuing."
+  "instructor.enterAStartPasswordBeforeContinuing": "Enter a start password before continuing.",
+  "seb.connectCanvas": "Connect Canvas",
+  "seb.authorizeCanvas": "Authorize Canvas access so this tool can read quizzes and set access codes for this course.",
+  "seb.connectResume": "Connect Canvas once, then return to the Safe Online Exam quiz you selected.",
+  "seb.connectStudent": "Connect Canvas once to open Safe Online Exam quizzes without signing in again.",
+  "seb.connectionWindowClosed":
+    "The Canvas connection window was closed before it finished. Try again when you are ready.",
+  "seb.canvasConnected": "Canvas Connected",
+  "seb.returningToSoe": "Returning to Safe Online Exam.",
+  "seb.connectionReady":
+    "Your Canvas connection is ready. Return to Canvas, then reopen Safe Online Exam from course or account navigation.",
+  "seb.returnToCanvas": "Return to Canvas",
+  "seb.connectionIncomplete": "Canvas connection was not completed",
+  "seb.connectionDenied":
+    "Canvas did not authorize this connection. Return to the course tool and select Connect Canvas to try again.",
+  "seb.returnToCanvasTool": "Return to Canvas tool",
+  "seb.assessmentComplete": "Assessment Complete",
+  "seb.autoQuitHelp": "Safe Exam Browser will close this session automatically. Use the button if it stays open.",
+  "seb.returnResultsToQuit": "Return to the submitted assessment results page to finish closing Safe Exam Browser.",
+  "seb.quitBrowser": "Quit Safe Exam Browser",
+  "seb.quittingAutomatically": "Quitting automatically",
+  "seb.quittingNow": "Quitting now",
+  "seb.browserClosing": "Safe Exam Browser Closing",
+  "seb.browserClosingHelp":
+    "Safe Exam Browser should close this session. Use the button again if this window remains open.",
+  "seb.quitAgain": "Quit again",
+  "seb.requiredTitle": "Safe Exam Browser Required",
+  "seb.optionalCheckBeforeExam":
+    "Before opening this assessment, you can run the optional setup check on this computer.",
+  "seb.openAssessmentHelp":
+    "Open this assessment in Safe Exam Browser when you are ready. If prompted, allow Safe Exam Browser to open.",
+  "seb.recommendedCheck": "Setup check (recommended)",
+  "seb.openBrowser": "Open Safe Exam Browser",
+  "seb.reopenFromCanvas": "Reopen Safe Online Exam from Canvas and try again.",
+  "seb.prepareQuizFailed": "Safe Online Exam could not prepare this quiz. Reopen it from Canvas and try again",
+  "seb.openingBrowserProgress": "Opening Safe Exam Browser…",
+  "seb.preparing": "Preparing…",
+  "seb.launchEnded": "This Safe Exam Browser launch has ended",
+  "seb.launchEndedHelp":
+    "Each launch link can be used only once. Return to your Canvas course and reopen the assessment if you still need it.",
+  "seb.downloadTitle": "Open your secure assessment",
+  "seb.downloadHelp": "Open the downloaded .seb file and enter the start password provided by your instructor.",
+  "seb.downloadFailed": "The download could not be prepared. Return to Canvas and launch the assessment again.",
+  "seb.downloadAgain": "Download configuration again",
+  "seb.newLaunch": "Start a new launch",
+  "seb.tryOpeningAgain": "Try opening again",
+  "seb.openingQuiz": "Opening your quiz",
+  "seb.openingSelectedQuizHelp":
+    "Safe Exam Browser is opening your selected quiz. If your browser asks, select Open Safe Exam Browser.",
+  "seb.recoveryStudentList": "download it, then return to your Canvas course and open the quiz again.",
+  "seb.openingBrowser": "Opening Safe Exam Browser",
+  "seb.openingCheckHelp":
+    "We’re opening your setup check in Safe Exam Browser. If your browser asks, select Open Safe Exam Browser.",
+  "seb.recoverySetupCheck": "download it, then return to your course and run the setup check again.",
+  "seb.openingAssessmentHelp":
+    "We’re opening your assessment in Safe Exam Browser. If your browser asks, select Open Safe Exam Browser.",
+  "seb.recoveryAssessment": "download it, then return to your Canvas course and open the assessment again.",
+  "seb.openingGenericHelp": "We’re opening Safe Exam Browser. If your browser asks, select Open Safe Exam Browser.",
+  "seb.recoveryGeneric": "download it, then return to your Canvas course and reopen the assessment.",
+  "seb.returnToCourse": "Return to course",
+  "seb.recoveryInline": "download it, then return here and try again.",
+  "seb.needBrowser": "Need Safe Exam Browser?",
+  "seb.downloadBrowser": "Download Safe Exam Browser",
+  "seb.reopenQuizInSeb": "Reopen this quiz from Canvas in Safe Exam Browser.",
+  "seb.invalidDestination": "Canvas returned an invalid launch destination.",
+  "seb.cannotOpenQuiz": "Canvas could not open this quiz.",
+  "seb.quizNotOpened": "Quiz could not open",
+  "seb.connectingToCanvas": "Connecting to Canvas…",
+  "seb.renewBeforeCheck": "Your Canvas connection needs to be renewed before this device check can run.",
+  "seb.connectionUnverified": "Canvas connection could not be verified.",
+  "seb.deviceSetup": "Device setup",
+  "seb.checkTitle": "Safe Exam Browser setup check",
+  "seb.closeCheck": "Close setup check",
+  "seb.checkIntro": "This confirms your Canvas connection, then opens a short Safe Exam Browser test on this computer.",
+  "seb.certificatePasswordPrompt": "If your computer asks for a certificate password, enter it and select",
+  "seb.alwaysAllow": "Always Allow",
+  "seb.checkBrowserPrompt": "When your browser asks, select Open Safe Exam Browser.",
+  "seb.checkKeepOpen": "Keep the check open until every item has finished.",
+  "seb.checkFinishInstruction":
+    "Wait for the check page to say Safe Online Exam is ready, then quit Safe Exam Browser.",
+  "seb.checkingCanvas": "Checking Canvas…",
+  "seb.launchCheck": "Launch Safe Exam Browser check",
+  "seb.reconnectCanvas": "Reconnect Canvas",
+  "seb.checkConfigOpened": "Safe Online Exam setup configuration opened",
+  "seb.checkEncryptedOpened": "The certificate-protected setup file opened successfully.",
+  "seb.checkUnencryptedOpened":
+    "The setup file opened successfully. Certificate encryption is disabled for this environment.",
+  "seb.checkRuntimeLabel": "Safe Exam Browser detected",
+  "seb.checkRuntimePending": "Checking the Safe Exam Browser runtime and browser identity.",
+  "seb.checkStorageLabel": "Browser storage is available",
+  "seb.checkStoragePending": "Checking session storage used during exam redirects.",
+  "seb.checkConnectivityLabel": "LTI service is reachable",
+  "seb.checkConnectivityPending": "Checking secure connectivity to the Safe Online Exam service.",
+  "seb.checkConfigKeyLabel": "Configuration key verified",
+  "seb.checkConfigKeyPending": "Checking that this exact setup configuration can be verified by the server.",
+  "seb.checkEncryptedLoaded": "The certificate-protected setup file decrypted and loaded.",
+  "seb.checkUnencryptedLoaded": "The setup file loaded. Certificate encryption is disabled for this environment.",
+  "seb.checkRuntimePassed": "Safe Exam Browser is ready for Safe Online Exam.",
+  "seb.checkRuntimeFailed": "This page is not running inside Safe Exam Browser.",
+  "seb.checkStoragePassed": "Session storage is working.",
+  "seb.checkStorageFailed": "Session storage is unavailable in this secure-browser session.",
+  "seb.checkConnectivityPassed": "The Safe Online Exam service responded normally.",
+  "seb.checkConnectivityFailed": "The Safe Online Exam service could not be reached from this session.",
+  "seb.checkConfigKeyPassed": "The server verified this exact Safe Online Exam setup configuration.",
+  "seb.checkConfigKeyFailed":
+    "The server could not verify this setup configuration. Reopen the setup check from Canvas.",
+  "seb.checkReady": "Safe Online Exam is ready",
+  "seb.checkRunning": "Checking Safe Online Exam",
+  "seb.checkReadyHelp":
+    "This computer can open encrypted Safe Online Exam configurations and verify them with Safe Online Exam.",
+  "seb.checkRunningHelp": "Keep this window open while the setup checks run.",
+  "student.reminderDismissFailed": "The reminder could not be dismissed. Try again.",
+  "student.beforeFirstQuiz": "Before your first quiz",
+  "student.checkComputerTitle": "Check this computer when you have a few minutes",
+  "student.checkComputerHelp":
+    "The optional check confirms your Canvas connection and that Safe Online Exam can open the school setup file in Safe Exam Browser.",
+  "student.runCheck": "Run setup check",
+  "student.dismissCheckReminder": "Dismiss setup-check reminder",
+  "student.quizzes": "Quizzes",
+  "student.openQuizzesHelp": "Open each quiz in Safe Exam Browser.",
+  "student.availabilityIncomplete": "Some quizzes could not be checked. Reopen Safe Online Exam in a moment.",
+  "student.canvasQuiz": "Canvas quiz",
+  "student.browserRequired": "Safe Exam Browser required",
+  "student.launch": "Launch",
+  "student.quizzesUnverified": "Quizzes could not be checked",
+  "student.noQuizzes": "No quizzes available",
+  "student.reopenLater": "Reopen Safe Online Exam in a moment.",
+  "student.noQuizzesHelp": "There are no Safe Online Exam quizzes available to you in this course right now.",
+  "common.dismissGuidance": "Dismiss guidance",
+  "common.dismissNotification": "Dismiss notification",
+  "api.canvasAuthorizationRequired":
+    "Canvas needs to be reconnected before this can continue. Reconnect Canvas, then try again.",
+  "api.canvasPermissionDenied":
+    "Canvas blocked this action because the integration does not have the required permission. Ask a Canvas administrator to check the Developer Key scopes.",
+  "api.canvasSessionExpired": "Your Canvas connection has expired. Reconnect Canvas, then try again.",
+  "api.canvasReadinessFailed":
+    "Canvas could not confirm this connection right now. Check your connection and try again in a moment.",
+  "api.assessmentUnavailable":
+    "Canvas is not currently making this assessment available to your account. If it was just published, refresh Canvas and try again in a few seconds. Otherwise, ask your instructor to check publication, availability dates, and differentiated assignments.",
+  "api.canvasAvailabilityUnverified":
+    "Canvas availability could not be verified right now. Wait a moment, return to Canvas, and try again.",
+  "api.configUnavailable":
+    "This Safe Online Exam configuration is no longer current. Return to Canvas and reopen the quiz from the course tool.",
+  "api.assessmentMissing": "That assessment is no longer available. Refresh the course content, then try again.",
+  "api.sebNotEnabled":
+    "Safe Online Exam is not enabled for that assessment. Enable it in the course settings, then try again.",
+  "api.invalidWebsitePolicy":
+    "One or more website permissions cannot be saved. Check each highlighted URL and try again.",
+  "api.invalidToolPolicy":
+    "We could not save a tool because its start page or an extra link is not allowed. Check each highlighted URL and try again.",
+  "api.passwordPolicyViolation":
+    "The new password does not meet every listed requirement. Review the password checklist and try again.",
+  "api.exitPasswordRequired": "Set a valid course or quiz exit password before enabling Safe Online Exam.",
+  "api.exitPasswordWeak": "The saved exit password no longer meets the password policy. Replace it in Course Settings.",
+  "api.courseToolLimit": "This course already has 16 exam tools. Remove one before adding another.",
+  "api.courseCopyLimit": "Choose no more than 100 courses at a time, then copy this tool in another batch.",
+  "api.courseCopyTargetsRequired": "Choose at least one instructor course before duplicating this tool.",
+  "api.courseCopySourceSelected": "The current course already has this tool. Choose one or more different courses.",
+  "api.courseCopyTargetDenied":
+    "Canvas could no longer confirm your instructor access to one or more selected courses. Refresh the list and try again.",
+  "api.courseCopyNotAllowed": "School-managed exam tools cannot be duplicated from course settings.",
+  "api.courseToolMissing": "This exam tool is no longer saved in the course. Refresh the settings and try again.",
+  "api.courseResetInProgress":
+    "A Canvas administrator is resetting this course. Wait for the reset to finish, then reopen Safe Online Exam from Canvas.",
+  "api.courseUpdateInProgress":
+    "Another course update is still in progress. Wait a moment, refresh the course, and try again.",
+  "api.courseUpdateVerifyRequired":
+    "The course update could not be confirmed. Refresh the course and verify its current settings.",
+  "api.courseResetConfirmationRequired": "Enter the Canvas course ID exactly as shown before starting the reset.",
+  "api.courseResetCanvasFailed":
+    "Canvas could not disable every assessment. Course records were not deleted; refresh the course and retry.",
+  "api.courseResetAssessmentBusy":
+    "An assessment update is still in progress. Wait for it to finish, refresh the course, and retry the reset.",
+  "api.courseResetVerifyRequired":
+    "The reset could not be confirmed. It may have completed; refresh the course and verify Canvas assessment access codes before retrying.",
+  "api.networkError": "We could not reach the Safe Online Exam service. Check your connection and try again.",
+  "api.unauthorized": "Your Canvas session cannot complete this action. Reopen the tool from Canvas and try again.",
+  "api.notFound": "The requested item is no longer available. Refresh the page and try again.",
+  "api.conflict":
+    "This change could not be applied because the current settings need attention. Refresh the page, review the settings, and try again.",
+  "api.tooManyRequests": "Too many requests were made in a short time. Wait a moment, then try again.",
+  "api.serverError":
+    "The Safe Online Exam service could not complete that request. Try again in a moment; contact your administrator if it continues.",
+  "api.recoveryReconnectCourse": "Canvas needs to be reconnected before this course can be updated.",
+  "api.recoveryPermissionDenied":
+    "Canvas accepted your connection but blocked this update. A Canvas administrator needs to confirm the Developer Key scopes.",
+  "api.openSetupGuide": "Open setup guide",
+  "api.recoveryRenewStudent": "Your Canvas connection needs to be renewed before Safe Online Exam can open this quiz.",
+  "api.recoveryReadinessFailed":
+    "Canvas could not verify the connection right now. Try again, or return to Canvas and reconnect later.",
+  "api.recoveryAvailabilityUnverified":
+    "Canvas availability could not be verified. Wait a moment, return to Canvas, and try again.",
+  "seb.secondsRemaining": "{seconds}s remaining",
+  "seb.sessionStartRecovery": "{error} Quit Safe Exam Browser, return to Canvas, and start a new launch.",
+  "seb.recoveryHelp": "If it did not open, {nextStep}",
+  "api.fallback": "{message}. Check your connection and try again.",
+  "password.tooShort": "{password} must be at least {min} characters.",
+  "password.tooLong": "{password} must be no more than {max} characters.",
+  "password.controlCharacter": "{password} cannot contain control, invisible formatting, or line-separator characters.",
+  "password.predictable":
+    "{password} must use at least 5 different letters or numbers and avoid common words, sequences, or repeated patterns. Letters-only and numbers-only passwords are allowed.",
+  "seb.checkReadyUnencryptedHelp":
+    "This computer can open Safe Online Exam configurations and verify them with Safe Online Exam.",
+  "password.serverReuse":
+    "Start and exit passwords must be different unique values. Do not give students the password that authorizes quitting SEB."
 } as const;

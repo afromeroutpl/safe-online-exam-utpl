@@ -33,3 +33,13 @@ export function createTranslator(locale: Locale) {
     return translate(locale, key);
   };
 }
+
+export function formatTranslation(
+  locale: Locale,
+  key: TranslationKey,
+  values: Record<string, string | number>
+): string {
+  return translate(locale, key).replace(/\{([A-Za-z][A-Za-z0-9]*)\}/gu, (match: string, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : match
+  );
+}

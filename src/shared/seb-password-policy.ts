@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, formatTranslation, translate, type Locale } from "./i18n/index.js";
+
 export const SEB_PASSWORD_MIN_LENGTH = 8;
 export const SEB_PASSWORD_MAX_LENGTH = 128;
 
@@ -134,17 +136,19 @@ function hasProhibitedPasswordCharacter(value: string): boolean {
 
 export function sebPasswordPolicyMessage(
   purpose: SebPasswordPurpose,
-  violation: SebPasswordPolicyViolation | null = null
+  violation: SebPasswordPolicyViolation | null = null,
+  locale: Locale = DEFAULT_LOCALE
 ): string {
-  const label = purpose === "exit" ? "Exit" : "Start";
+  const label = translate(locale, purpose === "exit" ? "seb.exitPassword" : "seb.startPassword");
+  const password = locale === "es" ? label.toLowerCase() : label;
   if (violation === "too-short") {
-    return `${label} password must be at least ${SEB_PASSWORD_MIN_LENGTH} characters.`;
+    return formatTranslation(locale, "password.tooShort", { password, min: SEB_PASSWORD_MIN_LENGTH });
   }
   if (violation === "too-long") {
-    return `${label} password must be no more than ${SEB_PASSWORD_MAX_LENGTH} characters.`;
+    return formatTranslation(locale, "password.tooLong", { password, max: SEB_PASSWORD_MAX_LENGTH });
   }
   if (violation === "control-character") {
-    return `${label} password cannot contain control, invisible formatting, or line-separator characters.`;
+    return formatTranslation(locale, "password.controlCharacter", { password });
   }
-  return `${label} password must use at least 5 different letters or numbers and avoid common words, sequences, or repeated patterns. Letters-only and numbers-only passwords are allowed.`;
+  return formatTranslation(locale, "password.predictable", { password });
 }

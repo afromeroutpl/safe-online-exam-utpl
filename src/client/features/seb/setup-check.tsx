@@ -1,3 +1,4 @@
+import { t } from "../../lib/i18n.js";
 import { KeyRound, LogOut, PlayCircle, ShieldCheck, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -75,11 +76,11 @@ export function SebSetupCheckDialog({
       handoffStarted = true;
     } catch (launchError) {
       if ((launchError as { code?: unknown }).code === "CANVAS_SESSION_AUTHORIZATION_REQUIRED") {
-        setError("Your Canvas connection needs to be renewed before this device check can run.");
+        setError(t("seb.renewBeforeCheck"));
         setReconnectRequired(true);
         return;
       }
-      setError(errorMessage(launchError, "Canvas connection could not be verified."));
+      setError(errorMessage(launchError, t("seb.connectionUnverified")));
     } finally {
       if (!handoffStarted) {
         setChecking(false);
@@ -98,54 +99,54 @@ export function SebSetupCheckDialog({
       >
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">Device setup</span>
-            <h2 id="setup-check-title">Safe Exam Browser setup check</h2>
+            <span className="section-kicker">{t("seb.deviceSetup")}</span>
+            <h2 id="setup-check-title">{t("seb.checkTitle")}</h2>
           </div>
           <button
             ref={closeButtonRef}
             className="icon-button"
             type="button"
             onClick={onClose}
-            title="Close setup check"
-            aria-label="Close setup check"
+            title={t("seb.closeCheck")}
+            aria-label={t("seb.closeCheck")}
           >
             <X size={17} />
           </button>
         </header>
         <div className="setup-check-intro">
-          <p>This confirms your Canvas connection, then opens a short Safe Exam Browser test on this computer.</p>
+          <p>{t("seb.checkIntro")}</p>
           <div className="instruction-list">
             <div>
               <strong>1</strong>
               <span>
-                If your computer asks for a certificate password, enter it and select <b>Always Allow</b>.
+                {t("seb.certificatePasswordPrompt")} <b>{t("seb.alwaysAllow")}</b>.
               </span>
             </div>
             <div>
               <strong>2</strong>
-              <span>When your browser asks, select Open Safe Exam Browser.</span>
+              <span>{t("seb.checkBrowserPrompt")}</span>
             </div>
             <div>
               <strong>3</strong>
-              <span>Keep the check open until every item has finished.</span>
+              <span>{t("seb.checkKeepOpen")}</span>
             </div>
             <div>
               <strong>4</strong>
-              <span>Wait for the check page to say Safe Online Exam is ready, then quit Safe Exam Browser.</span>
+              <span>{t("seb.checkFinishInstruction")}</span>
             </div>
           </div>
         </div>
         <footer className="dialog-actions">
           <button className="button secondary" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button className="button primary" type="button" disabled={checking} onClick={() => void launchCheck()}>
             <PlayCircle size={16} />
             {checking
               ? openingHandoff
-                ? "Opening Safe Exam Browser…"
-                : "Checking Canvas…"
-              : "Launch Safe Exam Browser check"}
+                ? t("seb.openingBrowserProgress")
+                : t("seb.checkingCanvas")
+              : t("seb.launchCheck")}
           </button>
         </footer>
         {error && (
@@ -155,7 +156,7 @@ export function SebSetupCheckDialog({
         )}
         {reconnectRequired && (
           <button className="button secondary" type="button" onClick={() => window.location.assign(reconnectUrl)}>
-            <KeyRound size={16} /> Reconnect Canvas
+            <KeyRound size={16} /> {t("seb.reconnectCanvas")}
           </button>
         )}
       </section>
@@ -167,34 +168,32 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
   const [checks, setChecks] = useState<SetupCheckItem[]>([
     {
       id: "config-opened",
-      label: "Safe Online Exam setup configuration opened",
-      detail: data.configEncryptionEnabled
-        ? "The certificate-protected setup file opened successfully."
-        : "The setup file opened successfully. Certificate encryption is disabled for this environment.",
+      label: t("seb.checkConfigOpened"),
+      detail: data.configEncryptionEnabled ? t("seb.checkEncryptedOpened") : t("seb.checkUnencryptedOpened"),
       status: "pending"
     },
     {
       id: "seb-runtime",
-      label: "Safe Exam Browser detected",
-      detail: "Checking the Safe Exam Browser runtime and browser identity.",
+      label: t("seb.checkRuntimeLabel"),
+      detail: t("seb.checkRuntimePending"),
       status: "pending"
     },
     {
       id: "storage",
-      label: "Browser storage is available",
-      detail: "Checking session storage used during exam redirects.",
+      label: t("seb.checkStorageLabel"),
+      detail: t("seb.checkStoragePending"),
       status: "pending"
     },
     {
       id: "connectivity",
-      label: "LTI service is reachable",
-      detail: "Checking secure connectivity to the Safe Online Exam service.",
+      label: t("seb.checkConnectivityLabel"),
+      detail: t("seb.checkConnectivityPending"),
       status: "pending"
     },
     {
       id: "config-key",
-      label: "Configuration key verified",
-      detail: "Checking that this exact setup configuration can be verified by the server.",
+      label: t("seb.checkConfigKeyLabel"),
+      detail: t("seb.checkConfigKeyPending"),
       status: "pending"
     }
   ]);
@@ -215,18 +214,14 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
       update(
         "config-opened",
         "pass",
-        data.configEncryptionEnabled
-          ? "The certificate-protected setup file decrypted and loaded."
-          : "The setup file loaded. Certificate encryption is disabled for this environment."
+        data.configEncryptionEnabled ? t("seb.checkEncryptedLoaded") : t("seb.checkUnencryptedLoaded")
       );
 
       const sebDetected = detectSebRuntime();
       update(
         "seb-runtime",
         sebDetected ? "pass" : "fail",
-        sebDetected
-          ? "Safe Exam Browser is ready for Safe Online Exam."
-          : "This page is not running inside Safe Exam Browser."
+        sebDetected ? t("seb.checkRuntimePassed") : t("seb.checkRuntimeFailed")
       );
 
       try {
@@ -237,9 +232,9 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
         if (stored !== "ok") {
           throw new Error("Session storage round trip failed.");
         }
-        update("storage", "pass", "Session storage is working.");
+        update("storage", "pass", t("seb.checkStoragePassed"));
       } catch {
-        update("storage", "fail", "Session storage is unavailable in this secure-browser session.");
+        update("storage", "fail", t("seb.checkStorageFailed"));
       }
 
       try {
@@ -248,9 +243,9 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
         if (!response.ok || health.status !== "UP") {
           throw new Error("Health check failed.");
         }
-        update("connectivity", "pass", "The Safe Online Exam service responded normally.");
+        update("connectivity", "pass", t("seb.checkConnectivityPassed"));
       } catch {
-        update("connectivity", "fail", "The Safe Online Exam service could not be reached from this session.");
+        update("connectivity", "fail", t("seb.checkConnectivityFailed"));
       }
 
       try {
@@ -273,13 +268,9 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
         if (!response.ok) {
           throw new Error("Config Key proof rejected.");
         }
-        update("config-key", "pass", "The server verified this exact Safe Online Exam setup configuration.");
+        update("config-key", "pass", t("seb.checkConfigKeyPassed"));
       } catch {
-        update(
-          "config-key",
-          "fail",
-          "The server could not verify this setup configuration. Reopen the setup check from Canvas."
-        );
+        update("config-key", "fail", t("seb.checkConfigKeyFailed"));
       }
     })();
 
@@ -298,11 +289,13 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
         <div className={clsx("message-icon", passed && "success", complete && !passed && "error")}>
           <ShieldCheck size={22} />
         </div>
-        <h1>{passed ? "Safe Online Exam is ready" : "Checking Safe Online Exam"}</h1>
+        <h1>{passed ? t("seb.checkReady") : t("seb.checkRunning")}</h1>
         <p>
           {passed
-            ? "This computer can open encrypted Safe Online Exam configurations and verify them with Safe Online Exam."
-            : "Keep this window open while the setup checks run."}
+            ? data.configEncryptionEnabled
+              ? t("seb.checkReadyHelp")
+              : t("seb.checkReadyUnencryptedHelp")
+            : t("seb.checkRunningHelp")}
         </p>
         <div className="check-list" role="list">
           {checks.map((check) => (
@@ -317,7 +310,7 @@ export function SebSetupCheckPage({ data }: { data: Record<string, any> }) {
         </div>
         <div className="message-actions">
           <a className={clsx("button", passed ? "primary" : "secondary")} id="sebSetupCheckQuitLink" href={quitUrl}>
-            <LogOut size={16} /> Quit Safe Exam Browser
+            <LogOut size={16} /> {t("seb.quitBrowser")}
           </a>
         </div>
       </section>

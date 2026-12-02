@@ -1,3 +1,7 @@
+import { getLocale, t } from "./i18n.js";
+import { translate } from "../../shared/i18n/index.js";
+import { sebPasswordPolicyMessage, type SebPasswordPolicyViolation } from "../../shared/seb-password-policy.js";
+import { formatMessage } from "./i18n-format.js";
 import { ClientRequestError, OnboardingRecovery } from "../types.js";
 
 export function redirectForAuth(body: Record<string, any>): boolean {
@@ -95,96 +99,99 @@ export function apiErrorDetail(value: unknown): string | undefined {
   return normalized && !/^internal server error$/iu.test(normalized) ? normalized : undefined;
 }
 
+function localizePasswordDetail(code: string | undefined, detail?: string): string | undefined {
+  if (!detail) return detail;
+  const locale = getLocale();
+  if (locale === "en") return detail;
+  if (code === "SEB_PASSWORD_REUSE" && detail === translate("en", "password.serverReuse")) {
+    return t("password.serverReuse");
+  }
+  if (code === "SEB_PASSWORD_POLICY_VIOLATION" || code === "SEB_QUIT_PASSWORD_WEAK") {
+    const violations: SebPasswordPolicyViolation[] = ["too-short", "too-long", "control-character", "predictable"];
+    for (const purpose of ["start", "exit"] as const) {
+      for (const violation of violations) {
+        if (detail === sebPasswordPolicyMessage(purpose, violation)) {
+          return sebPasswordPolicyMessage(purpose, violation, locale);
+        }
+      }
+    }
+  }
+  return detail;
+}
+
 function safeErrorMessage(
   code: string | undefined,
   status: number | undefined,
   fallback: string,
   detail?: string
 ): string {
+  detail = localizePasswordDetail(code, detail);
   switch (code) {
     case "CANVAS_AUTHORIZATION_REQUIRED":
-      return "Canvas needs to be reconnected before this can continue. Reconnect Canvas, then try again.";
+      return t("api.canvasAuthorizationRequired");
     case "CANVAS_PERMISSION_DENIED":
-      return "Canvas blocked this action because the integration does not have the required permission. Ask a Canvas administrator to check the Developer Key scopes.";
+      return t("api.canvasPermissionDenied");
     case "CANVAS_SESSION_AUTHORIZATION_REQUIRED":
-      return "Your Canvas connection has expired. Reconnect Canvas, then try again.";
+      return t("api.canvasSessionExpired");
     case "CANVAS_SESSION_READINESS_FAILED":
-      return "Canvas could not confirm this connection right now. Check your connection and try again in a moment.";
+      return t("api.canvasReadinessFailed");
     case "ASSESSMENT_NOT_AVAILABLE":
-      return "Canvas is not currently making this assessment available to your account. If it was just published, refresh Canvas and try again in a few seconds. Otherwise, ask your instructor to check publication, availability dates, and differentiated assignments.";
+      return t("api.assessmentUnavailable");
     case "CANVAS_AVAILABILITY_UNVERIFIED":
-      return "Canvas availability could not be verified right now. Wait a moment, return to Canvas, and try again.";
+      return t("api.canvasAvailabilityUnverified");
     case "INVALID_SEB_CONFIG_PROOF":
     case "SEB_CONFIGURATION_UNAVAILABLE":
-      return "This Safe Online Exam configuration is no longer current. Return to Canvas and reopen the quiz from the course tool.";
+      return t("api.configUnavailable");
     case "ASSESSMENT_NOT_FOUND":
     case "ASSESSMENT_SETTING_NOT_FOUND":
-      return "That assessment is no longer available. Refresh the course content, then try again.";
+      return t("api.assessmentMissing");
     case "SEB_NOT_ENABLED":
-      return "Safe Online Exam is not enabled for that assessment. Enable it in the course settings, then try again.";
+      return t("api.sebNotEnabled");
     case "INVALID_SEB_URL_POLICY":
     case "INVALID_SEB_DOMAIN_POLICY":
     case "INVALID_SEB_TOOL_SELECTION":
-      return detail || "One or more website permissions cannot be saved. Check each highlighted URL and try again.";
+      return detail || t("api.invalidWebsitePolicy");
     case "INVALID_SEB_TOOL_POLICY":
-      return (
-        detail ||
-        "We could not save a tool because its start page or an extra link is not allowed. Check each highlighted URL and try again."
-      );
+      return detail || t("api.invalidToolPolicy");
     case "SEB_PASSWORD_POLICY_VIOLATION":
-      return (
-        detail ||
-        "The new password does not meet every listed requirement. Review the password checklist and try again."
-      );
+      return detail || t("api.passwordPolicyViolation");
     case "SEB_PASSWORD_REUSE":
-      return (
-        detail ||
-        "Start and exit passwords must be different. Use the exit password only when a student needs permission to leave Safe Exam Browser."
-      );
+      return detail || t("instructor.startAndExitPasswordsMustBeDifferent");
     case "SEB_QUIT_PASSWORD_REQUIRED":
-      return "Set a valid course or quiz exit password before enabling Safe Online Exam.";
+      return t("api.exitPasswordRequired");
     case "SEB_QUIT_PASSWORD_WEAK":
-      return detail || "The saved exit password no longer meets the password policy. Replace it in Course Settings.";
+      return detail || t("api.exitPasswordWeak");
     case "COURSE_TOOL_LIMIT":
-      return detail || "This course already has 16 exam tools. Remove one before adding another.";
+      return detail || t("api.courseToolLimit");
     case "COURSE_TOOL_COPY_LIMIT":
-      return "Choose no more than 100 courses at a time, then copy this tool in another batch.";
+      return t("api.courseCopyLimit");
     case "COURSE_TOOL_COPY_TARGETS_REQUIRED":
-      return "Choose at least one instructor course before duplicating this tool.";
+      return t("api.courseCopyTargetsRequired");
     case "COURSE_TOOL_COPY_SOURCE_SELECTED":
-      return "The current course already has this tool. Choose one or more different courses.";
+      return t("api.courseCopySourceSelected");
     case "COURSE_TOOL_COPY_TARGET_DENIED":
-      return "Canvas could no longer confirm your instructor access to one or more selected courses. Refresh the list and try again.";
+      return t("api.courseCopyTargetDenied");
     case "COURSE_TOOL_COPY_NOT_ALLOWED":
-      return "School-managed exam tools cannot be duplicated from course settings.";
+      return t("api.courseCopyNotAllowed");
     case "COURSE_TOOL_NOT_FOUND":
-      return "This exam tool is no longer saved in the course. Refresh the settings and try again.";
+      return t("api.courseToolMissing");
     case "COURSE_RESET_IN_PROGRESS":
-      return "A Canvas administrator is resetting this course. Wait for the reset to finish, then reopen Safe Online Exam from Canvas.";
+      return t("api.courseResetInProgress");
     case "COURSE_UPDATE_IN_PROGRESS":
     case "ASSESSMENT_UPDATE_IN_PROGRESS":
-      return detail || "Another course update is still in progress. Wait a moment, refresh the course, and try again.";
+      return detail || t("api.courseUpdateInProgress");
     case "COURSE_UPDATE_VERIFY_REQUIRED":
-      return detail || "The course update could not be confirmed. Refresh the course and verify its current settings.";
+      return detail || t("api.courseUpdateVerifyRequired");
     case "ADMIN_COURSE_RESET_CONFIRMATION_REQUIRED":
-      return "Enter the Canvas course ID exactly as shown before starting the reset.";
+      return t("api.courseResetConfirmationRequired");
     case "ADMIN_COURSE_RESET_CANVAS_FAILED":
-      return (
-        detail ||
-        "Canvas could not disable every assessment. Course records were not deleted; refresh the course and retry."
-      );
+      return detail || t("api.courseResetCanvasFailed");
     case "ADMIN_COURSE_RESET_ASSESSMENT_BUSY":
-      return (
-        detail ||
-        "An assessment update is still in progress. Wait for it to finish, refresh the course, and retry the reset."
-      );
+      return detail || t("api.courseResetAssessmentBusy");
     case "ADMIN_COURSE_RESET_VERIFY_REQUIRED":
-      return (
-        detail ||
-        "The reset could not be confirmed. It may have completed; refresh the course and verify Canvas assessment access codes before retrying."
-      );
+      return detail || t("api.courseResetVerifyRequired");
     case "NETWORK_ERROR":
-      return "We could not reach the Safe Online Exam service. Check your connection and try again.";
+      return t("api.networkError");
     default:
       break;
   }
@@ -192,24 +199,24 @@ function safeErrorMessage(
     return detail;
   }
   if (status === 401 || status === 403) {
-    return "Your Canvas session cannot complete this action. Reopen the tool from Canvas and try again.";
+    return t("api.unauthorized");
   }
   if (status === 404) {
-    return "The requested item is no longer available. Refresh the page and try again.";
+    return t("api.notFound");
   }
   if (detail && status && status >= 400 && status < 500) {
     return detail;
   }
   if (status === 409 || status === 422) {
-    return "This change could not be applied because the current settings need attention. Refresh the page, review the settings, and try again.";
+    return t("api.conflict");
   }
   if (status === 429) {
-    return "Too many requests were made in a short time. Wait a moment, then try again.";
+    return t("api.tooManyRequests");
   }
   if (status && status >= 500) {
-    return "The Safe Online Exam service could not complete that request. Try again in a moment; contact your administrator if it continues.";
+    return t("api.serverError");
   }
-  return `${fallback.replace(/\.$/u, "")}. Check your connection and try again.`;
+  return formatMessage("api.fallback", { message: fallback.replace(/\.$/u, "") });
 }
 
 export function onboardingRecovery(value: unknown, audience: "instructor" | "student"): OnboardingRecovery | null {
@@ -223,46 +230,43 @@ export function onboardingRecovery(value: unknown, audience: "instructor" | "stu
   const authUrl = typeof candidate.authUrl === "string" ? candidate.authUrl : "";
   if (candidate.requiresAuth === true || code === "CANVAS_AUTHORIZATION_REQUIRED") {
     return {
-      message: "Canvas needs to be reconnected before this course can be updated.",
-      actionLabel: "Reconnect Canvas",
+      message: t("api.recoveryReconnectCourse"),
+      actionLabel: t("seb.reconnectCanvas"),
       actionUrl: authUrl || "/api/oauth2reauthorize"
     };
   }
   if (code === "CANVAS_PERMISSION_DENIED") {
     return {
-      message:
-        "Canvas accepted your connection but blocked this update. A Canvas administrator needs to confirm the Developer Key scopes.",
-      actionLabel: "Open setup guide",
+      message: t("api.recoveryPermissionDenied"),
+      actionLabel: t("api.openSetupGuide"),
       actionUrl: "/setup/guide"
     };
   }
   if (code === "CANVAS_SESSION_AUTHORIZATION_REQUIRED") {
     return audience === "student"
       ? {
-          message: "Your Canvas connection needs to be renewed before Safe Online Exam can open this quiz.",
-          actionLabel: "Reconnect Canvas",
+          message: t("api.recoveryRenewStudent"),
+          actionLabel: t("seb.reconnectCanvas"),
           actionUrl: "/api/student-session-authorize"
         }
       : null;
   }
   if (code === "CANVAS_SESSION_READINESS_FAILED") {
     return {
-      message: "Canvas could not verify the connection right now. Try again, or return to Canvas and reconnect later."
+      message: t("api.recoveryReadinessFailed")
     };
   }
   if (code === "ASSESSMENT_NOT_AVAILABLE") {
     return {
-      message:
-        "Canvas is not currently making this assessment available to your account. If it was just published, refresh Canvas and try again in a few seconds. Otherwise, ask your instructor to check publication, availability dates, and differentiated assignments."
+      message: t("api.assessmentUnavailable")
     };
   }
   if (code === "CANVAS_AVAILABILITY_UNVERIFIED") {
-    return { message: "Canvas availability could not be verified. Wait a moment, return to Canvas, and try again." };
+    return { message: t("api.recoveryAvailabilityUnverified") };
   }
   if (code === "INVALID_SEB_CONFIG_PROOF" || code === "SEB_CONFIGURATION_UNAVAILABLE") {
     return {
-      message:
-        "This Safe Online Exam configuration is no longer current. Return to Canvas and reopen the quiz from the course tool."
+      message: t("api.configUnavailable")
     };
   }
   return null;

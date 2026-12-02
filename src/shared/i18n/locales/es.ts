@@ -592,5 +592,231 @@ export const es = {
   "instructor.differentFromTheExitPassword": "Diferente de la contraseña de salida",
   "instructor.enterACourseExitPasswordBeforeContinuing":
     "Ingresa una contraseña de salida del curso antes de continuar.",
-  "instructor.enterAStartPasswordBeforeContinuing": "Ingresa una contraseña de inicio antes de continuar."
+  "instructor.enterAStartPasswordBeforeContinuing": "Ingresa una contraseña de inicio antes de continuar.",
+  "seb.connectCanvas": "Conectar Canvas",
+  "seb.authorizeCanvas":
+    "Autoriza el acceso a Canvas para que esta herramienta pueda consultar los cuestionarios y establecer los códigos de acceso del curso.",
+  "seb.connectResume":
+    "Conecta Canvas una sola vez y luego regresa a la evaluación de Safe Online Exam que seleccionaste.",
+  "seb.connectStudent":
+    "Conecta Canvas una sola vez para abrir las evaluaciones de Safe Online Exam sin volver a iniciar sesión.",
+  "seb.connectionWindowClosed":
+    "La ventana de conexión con Canvas se cerró antes de finalizar. Vuelve a intentarlo cuando estés listo.",
+  "seb.canvasConnected": "Canvas conectado",
+  "seb.returningToSoe": "Regresando a Safe Online Exam.",
+  "seb.connectionReady":
+    "Tu conexión con Canvas está lista. Regresa a Canvas y vuelve a abrir Safe Online Exam desde la navegación del curso o de la cuenta.",
+  "seb.returnToCanvas": "Regresar a Canvas",
+  "seb.connectionIncomplete": "No se completó la conexión con Canvas",
+  "seb.connectionDenied":
+    "Canvas no autorizó esta conexión. Regresa a la herramienta del curso y selecciona Conectar Canvas para volver a intentarlo.",
+  "seb.returnToCanvasTool": "Regresar a la herramienta de Canvas",
+  "seb.assessmentComplete": "Evaluación finalizada",
+  "seb.autoQuitHelp": "Safe Exam Browser cerrará esta sesión automáticamente. Si permanece abierta, utiliza el botón.",
+  "seb.returnResultsToQuit":
+    "Regresa a la página de resultados de la evaluación entregada para terminar de cerrar Safe Exam Browser.",
+  "seb.quitBrowser": "Salir de Safe Exam Browser",
+  "seb.quittingAutomatically": "Cierre automático",
+  "seb.quittingNow": "Cerrando ahora",
+  "seb.browserClosing": "Cerrando Safe Exam Browser",
+  "seb.browserClosingHelp":
+    "Safe Exam Browser debería cerrar esta sesión. Si la ventana permanece abierta, utiliza nuevamente el botón.",
+  "seb.quitAgain": "Intentar salir nuevamente",
+  "seb.requiredTitle": "Se requiere Safe Exam Browser",
+  "seb.optionalCheckBeforeExam":
+    "Antes de abrir esta evaluación, puedes realizar la comprobación opcional de este equipo.",
+  "seb.openAssessmentHelp":
+    "Cuando estés listo, abre la evaluación en Safe Exam Browser. Si el navegador te solicita permiso, autoriza su apertura.",
+  "seb.recommendedCheck": "Comprobación del equipo (recomendada)",
+  "seb.openBrowser": "Abrir Safe Exam Browser",
+  "seb.reopenFromCanvas": "Vuelve a abrir Safe Online Exam desde Canvas e inténtalo nuevamente.",
+  "seb.prepareQuizFailed": "No se pudo preparar esta evaluación. Vuelve a abrirla desde Canvas e inténtalo nuevamente",
+  "seb.openingBrowserProgress": "Abriendo Safe Exam Browser…",
+  "seb.preparing": "Preparando…",
+  "seb.launchEnded": "Este enlace de inicio de Safe Exam Browser ha finalizado",
+  "seb.launchEndedHelp":
+    "Cada enlace de inicio se puede utilizar una sola vez. Regresa a tu curso de Canvas y vuelve a abrir la evaluación si aún la necesitas.",
+  "seb.downloadTitle": "Abre tu evaluación segura",
+  "seb.downloadHelp":
+    "Abre el archivo .seb descargado e introduce la contraseña de inicio proporcionada por tu docente.",
+  "seb.downloadFailed": "No fue posible preparar la descarga. Regresa a Canvas e inicia nuevamente la evaluación.",
+  "seb.downloadAgain": "Volver a descargar configuración",
+  "seb.newLaunch": "Iniciar nuevamente",
+  "seb.tryOpeningAgain": "Intentar abrir nuevamente",
+  "seb.openingQuiz": "Abriendo tu evaluación",
+  "seb.openingSelectedQuizHelp":
+    "Safe Exam Browser está abriendo la evaluación seleccionada. Si el navegador lo solicita, selecciona Abrir Safe Exam Browser.",
+  "seb.recoveryStudentList": "descárgalo, regresa a tu curso de Canvas y vuelve a abrir la evaluación.",
+  "seb.openingBrowser": "Abriendo Safe Exam Browser",
+  "seb.openingCheckHelp":
+    "Estamos abriendo la comprobación del equipo en Safe Exam Browser. Si el navegador lo solicita, selecciona Abrir Safe Exam Browser.",
+  "seb.recoverySetupCheck": "descárgalo, regresa a tu curso y realiza nuevamente la comprobación del equipo.",
+  "seb.openingAssessmentHelp":
+    "Estamos abriendo tu evaluación en Safe Exam Browser. Si el navegador lo solicita, selecciona Abrir Safe Exam Browser.",
+  "seb.recoveryAssessment": "descárgalo, regresa a tu curso de Canvas y vuelve a abrir la evaluación.",
+  "seb.openingGenericHelp":
+    "Estamos abriendo Safe Exam Browser. Si el navegador lo solicita, selecciona Abrir Safe Exam Browser.",
+  "seb.recoveryGeneric": "descárgalo, regresa a tu curso de Canvas y vuelve a abrir la evaluación.",
+  "seb.returnToCourse": "Regresar al curso",
+  "seb.recoveryInline": "descárgalo, regresa aquí e inténtalo nuevamente.",
+  "seb.needBrowser": "¿Necesitas Safe Exam Browser?",
+  "seb.downloadBrowser": "Descargar Safe Exam Browser",
+  "seb.reopenQuizInSeb": "Vuelve a abrir esta evaluación desde Canvas en Safe Exam Browser.",
+  "seb.invalidDestination": "Canvas devolvió un destino de inicio no válido.",
+  "seb.cannotOpenQuiz": "Canvas no pudo abrir esta evaluación.",
+  "seb.quizNotOpened": "No se pudo abrir la evaluación",
+  "seb.connectingToCanvas": "Conectando con Canvas…",
+  "seb.renewBeforeCheck": "Debes renovar tu conexión con Canvas antes de comprobar este equipo.",
+  "seb.connectionUnverified": "No se pudo verificar la conexión con Canvas.",
+  "seb.deviceSetup": "Configuración del equipo",
+  "seb.checkTitle": "Comprobación del equipo con Safe Exam Browser",
+  "seb.closeCheck": "Cerrar comprobación del equipo",
+  "seb.checkIntro":
+    "Esta comprobación verifica tu conexión con Canvas y abre una prueba breve de Safe Exam Browser en este equipo.",
+  "seb.certificatePasswordPrompt": "Si tu equipo solicita la contraseña del certificado, ingrésala y selecciona",
+  "seb.alwaysAllow": "Permitir siempre (Always Allow)",
+  "seb.checkBrowserPrompt": "Cuando el navegador lo solicite, selecciona Abrir Safe Exam Browser.",
+  "seb.checkKeepOpen": "Mantén abierta la comprobación hasta que finalicen todos los pasos.",
+  "seb.checkFinishInstruction":
+    "Espera a que la página indique que Safe Online Exam está listo y luego sal de Safe Exam Browser.",
+  "seb.checkingCanvas": "Comprobando Canvas…",
+  "seb.launchCheck": "Iniciar comprobación con Safe Exam Browser",
+  "seb.reconnectCanvas": "Reconectar Canvas",
+  "seb.checkConfigOpened": "Configuración de Safe Online Exam abierta",
+  "seb.checkEncryptedOpened": "Se abrió correctamente el archivo de configuración protegido mediante certificado.",
+  "seb.checkUnencryptedOpened":
+    "Se abrió correctamente el archivo de configuración. El cifrado mediante certificado está deshabilitado en este entorno.",
+  "seb.checkRuntimeLabel": "Safe Exam Browser detectado",
+  "seb.checkRuntimePending": "Comprobando la ejecución y la identidad de Safe Exam Browser.",
+  "seb.checkStorageLabel": "Almacenamiento del navegador disponible",
+  "seb.checkStoragePending":
+    "Comprobando el almacenamiento de sesión utilizado durante las redirecciones de la evaluación.",
+  "seb.checkConnectivityLabel": "Servicio LTI accesible",
+  "seb.checkConnectivityPending": "Comprobando la conexión segura con el servicio Safe Online Exam.",
+  "seb.checkConfigKeyLabel": "Clave de configuración verificada",
+  "seb.checkConfigKeyPending": "Comprobando que el servidor pueda verificar esta configuración específica.",
+  "seb.checkEncryptedLoaded": "Se descifró y cargó el archivo de configuración protegido mediante certificado.",
+  "seb.checkUnencryptedLoaded":
+    "Se cargó el archivo de configuración. El cifrado mediante certificado está deshabilitado en este entorno.",
+  "seb.checkRuntimePassed": "Safe Exam Browser está listo para Safe Online Exam.",
+  "seb.checkRuntimeFailed": "Esta página no se está ejecutando dentro de Safe Exam Browser.",
+  "seb.checkStoragePassed": "El almacenamiento de sesión funciona correctamente.",
+  "seb.checkStorageFailed": "El almacenamiento de sesión no está disponible en esta sesión del navegador seguro.",
+  "seb.checkConnectivityPassed": "El servicio Safe Online Exam respondió correctamente.",
+  "seb.checkConnectivityFailed": "No se pudo acceder al servicio Safe Online Exam desde esta sesión.",
+  "seb.checkConfigKeyPassed": "El servidor verificó esta configuración específica de Safe Online Exam.",
+  "seb.checkConfigKeyFailed":
+    "El servidor no pudo verificar esta configuración. Vuelve a abrir la comprobación del equipo desde Canvas.",
+  "seb.checkReady": "Safe Online Exam está listo",
+  "seb.checkRunning": "Comprobando Safe Online Exam",
+  "seb.checkReadyHelp":
+    "Este equipo puede abrir configuraciones cifradas de Safe Online Exam y verificarlas con el servicio.",
+  "seb.checkRunningHelp": "Mantén abierta esta ventana mientras se ejecutan las comprobaciones del equipo.",
+  "student.reminderDismissFailed": "No se pudo cerrar el recordatorio. Inténtalo nuevamente.",
+  "student.beforeFirstQuiz": "Antes de tu primera evaluación",
+  "student.checkComputerTitle": "Comprueba tu equipo antes de la evaluación",
+  "student.checkComputerHelp":
+    "La comprobación opcional verifica tu conexión con Canvas y que Safe Online Exam pueda abrir el archivo de configuración institucional en Safe Exam Browser.",
+  "student.runCheck": "Comprobar equipo",
+  "student.dismissCheckReminder": "Cerrar recordatorio de comprobación del equipo",
+  "student.quizzes": "Evaluaciones",
+  "student.openQuizzesHelp": "Abre cada evaluación en Safe Exam Browser.",
+  "student.availabilityIncomplete":
+    "No se pudo comprobar la disponibilidad de algunas evaluaciones. Vuelve a abrir Safe Online Exam en unos momentos.",
+  "student.canvasQuiz": "Cuestionario de Canvas",
+  "student.browserRequired": "Requiere Safe Exam Browser",
+  "student.launch": "Iniciar evaluación",
+  "student.quizzesUnverified": "No se pudo comprobar la disponibilidad de las evaluaciones",
+  "student.noQuizzes": "No hay evaluaciones disponibles",
+  "student.reopenLater": "Vuelve a abrir Safe Online Exam en unos momentos.",
+  "student.noQuizzesHelp": "En este momento no tienes evaluaciones de Safe Online Exam disponibles en este curso.",
+  "common.dismissGuidance": "Cerrar aviso",
+  "common.dismissNotification": "Cerrar notificación",
+  "api.canvasAuthorizationRequired":
+    "Debes volver a conectar Canvas antes de continuar. Reconecta Canvas e inténtalo nuevamente.",
+  "api.canvasPermissionDenied":
+    "Canvas bloqueó esta acción porque la integración no dispone del permiso requerido. Solicita a un administrador de Canvas que revise los permisos de la clave de desarrollador.",
+  "api.canvasSessionExpired": "Tu conexión con Canvas ha caducado. Reconecta Canvas e inténtalo nuevamente.",
+  "api.canvasReadinessFailed":
+    "Canvas no pudo confirmar esta conexión en este momento. Verifica tu conexión e inténtalo nuevamente en unos momentos.",
+  "api.assessmentUnavailable":
+    "Canvas no tiene disponible esta evaluación para tu cuenta. Si se acaba de publicar, actualiza Canvas e inténtalo nuevamente en unos segundos. De lo contrario, solicita a tu docente que revise la publicación, las fechas de disponibilidad y las asignaciones diferenciadas.",
+  "api.canvasAvailabilityUnverified":
+    "No se pudo verificar la disponibilidad en Canvas en este momento. Espera unos momentos, regresa a Canvas e inténtalo nuevamente.",
+  "api.configUnavailable":
+    "Esta configuración de Safe Online Exam ya no está vigente. Regresa a Canvas y vuelve a abrir la evaluación desde la herramienta del curso.",
+  "api.assessmentMissing":
+    "Esta evaluación ya no está disponible. Sincroniza el contenido del curso e inténtalo nuevamente.",
+  "api.sebNotEnabled":
+    "Safe Online Exam no está habilitado para esa evaluación. Habilítalo en la configuración del curso e inténtalo nuevamente.",
+  "api.invalidWebsitePolicy":
+    "No se pudieron guardar uno o más permisos de acceso a sitios web. Revisa cada URL destacada e inténtalo nuevamente.",
+  "api.invalidToolPolicy":
+    "No se pudo guardar una herramienta porque su página de inicio o un enlace adicional no está permitido. Revisa cada URL destacada e inténtalo nuevamente.",
+  "api.passwordPolicyViolation":
+    "La nueva contraseña no cumple todos los requisitos indicados. Revisa la lista de requisitos e inténtalo nuevamente.",
+  "api.exitPasswordRequired":
+    "Establece una contraseña de salida válida para el curso o la evaluación antes de habilitar Safe Online Exam.",
+  "api.exitPasswordWeak":
+    "La contraseña de salida guardada ya no cumple la política de contraseñas. Reemplázala en la configuración del curso.",
+  "api.courseToolLimit": "Este curso ya tiene 16 herramientas de evaluación. Retira una antes de agregar otra.",
+  "api.courseCopyLimit":
+    "Selecciona un máximo de 100 cursos a la vez y copia esta herramienta en otro grupo de cursos después.",
+  "api.courseCopyTargetsRequired":
+    "Selecciona al menos un curso en el que seas docente antes de duplicar esta herramienta.",
+  "api.courseCopySourceSelected": "El curso actual ya tiene esta herramienta. Selecciona uno o más cursos diferentes.",
+  "api.courseCopyTargetDenied":
+    "Canvas ya no pudo confirmar tu acceso como docente a uno o más cursos seleccionados. Actualiza la lista e inténtalo nuevamente.",
+  "api.courseCopyNotAllowed":
+    "Las herramientas de evaluación administradas por la institución no pueden duplicarse desde la configuración del curso.",
+  "api.courseToolMissing":
+    "Esta herramienta de evaluación ya no está guardada en el curso. Actualiza la configuración e inténtalo nuevamente.",
+  "api.courseResetInProgress":
+    "Un administrador de Canvas está restableciendo este curso. Espera a que finalice el proceso y vuelve a abrir Safe Online Exam desde Canvas.",
+  "api.courseUpdateInProgress":
+    "Hay otra actualización del curso en proceso. Espera unos momentos, sincroniza el curso e inténtalo nuevamente.",
+  "api.courseUpdateVerifyRequired":
+    "No se pudo confirmar la actualización del curso. Sincroniza el curso y verifica su configuración actual.",
+  "api.courseResetConfirmationRequired":
+    "Ingresa el ID del curso de Canvas exactamente como aparece antes de iniciar el restablecimiento.",
+  "api.courseResetCanvasFailed":
+    "Canvas no pudo deshabilitar todas las evaluaciones. No se eliminaron los registros del curso; sincroniza el curso e inténtalo nuevamente.",
+  "api.courseResetAssessmentBusy":
+    "Hay una actualización de evaluación en proceso. Espera a que finalice, sincroniza el curso e intenta nuevamente el restablecimiento.",
+  "api.courseResetVerifyRequired":
+    "No se pudo confirmar el restablecimiento. Es posible que haya finalizado; sincroniza el curso y verifica los códigos de acceso de las evaluaciones en Canvas antes de reintentar.",
+  "api.networkError": "No se pudo acceder al servicio Safe Online Exam. Verifica tu conexión e inténtalo nuevamente.",
+  "api.unauthorized":
+    "Tu sesión de Canvas no permite completar esta acción. Vuelve a abrir la herramienta desde Canvas e inténtalo nuevamente.",
+  "api.notFound": "El elemento solicitado ya no está disponible. Actualiza la página e inténtalo nuevamente.",
+  "api.conflict":
+    "No se pudo aplicar este cambio porque la configuración actual requiere revisión. Actualiza la página, revisa la configuración e inténtalo nuevamente.",
+  "api.tooManyRequests":
+    "Se realizaron demasiadas solicitudes en poco tiempo. Espera unos momentos e inténtalo nuevamente.",
+  "api.serverError":
+    "El servicio Safe Online Exam no pudo completar la solicitud. Inténtalo nuevamente en unos momentos; si el problema persiste, contacta a tu administrador.",
+  "api.recoveryReconnectCourse": "Debes volver a conectar Canvas antes de actualizar este curso.",
+  "api.recoveryPermissionDenied":
+    "Canvas aceptó tu conexión, pero bloqueó esta actualización. Un administrador de Canvas debe verificar los permisos de la clave de desarrollador.",
+  "api.openSetupGuide": "Abrir guía de configuración",
+  "api.recoveryRenewStudent":
+    "Debes renovar tu conexión con Canvas antes de que Safe Online Exam pueda abrir esta evaluación.",
+  "api.recoveryReadinessFailed":
+    "Canvas no pudo verificar la conexión en este momento. Inténtalo nuevamente o regresa a Canvas y reconecta más tarde.",
+  "api.recoveryAvailabilityUnverified":
+    "No se pudo verificar la disponibilidad en Canvas. Espera unos momentos, regresa a Canvas e inténtalo nuevamente.",
+  "seb.secondsRemaining": "Quedan {seconds} s",
+  "seb.sessionStartRecovery": "{error} Sal de Safe Exam Browser, regresa a Canvas e inicia nuevamente la evaluación.",
+  "seb.recoveryHelp": "Si no se abrió, {nextStep}",
+  "api.fallback": "{message}. Verifica tu conexión e inténtalo nuevamente.",
+  "password.tooShort": "La {password} debe tener al menos {min} caracteres.",
+  "password.tooLong": "La {password} debe tener como máximo {max} caracteres.",
+  "password.controlCharacter":
+    "La {password} no puede contener caracteres de control, de formato invisibles ni separadores de línea.",
+  "password.predictable":
+    "La {password} debe contener al menos 5 letras o números diferentes y evitar palabras comunes, secuencias o patrones repetidos. Se permiten contraseñas formadas únicamente por letras o únicamente por números.",
+  "seb.checkReadyUnencryptedHelp":
+    "Este equipo puede abrir configuraciones de Safe Online Exam y verificarlas con el servicio.",
+  "password.serverReuse":
+    "Las contraseñas de inicio y salida deben ser diferentes. No entregues a los estudiantes la contraseña que autoriza salir de SEB."
 } satisfies TranslationCatalog;

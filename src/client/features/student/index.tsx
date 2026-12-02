@@ -1,3 +1,5 @@
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { AlertCircle, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { errorMessage, persistStudentReadinessPromptDismissal } from "../../lib/api.js";
@@ -23,7 +25,7 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
       await persistStudentReadinessPromptDismissal(data.configGrantToken);
       setShowReadinessBanner(false);
     } catch (error) {
-      setReadinessBannerError(errorMessage(error, "The reminder could not be dismissed. Try again."));
+      setReadinessBannerError(errorMessage(error, t("student.reminderDismissFailed")));
     } finally {
       setDismissingReadinessBanner(false);
     }
@@ -36,16 +38,16 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
           <BrandMark />
           <div>
             <h1>Safe Online Exam</h1>
-            <p>{data.courseName || `Course ${data.courseId || ""}`}</p>
+            <p>{data.courseName || formatMessage("admin.courseId", { id: data.courseId || "" })}</p>
           </div>
         </div>
         <div className="topbar-actions">
           <div className="stat-pill active">
-            <span>Available</span>
+            <span>{t("admin.availableTool")}</span>
             <strong>{quizzes.length}</strong>
           </div>
           <button className="button secondary" onClick={() => setShowSetupCheck(true)}>
-            <ShieldCheck size={16} /> Setup check
+            <ShieldCheck size={16} /> {t("seb.setupCheck")}
           </button>
         </div>
       </header>
@@ -53,12 +55,9 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
       {showReadinessBanner && (
         <section className="onboarding-card student-onboarding-card" aria-labelledby="student-ready-title">
           <div>
-            <span className="section-kicker">Before your first quiz</span>
-            <h2 id="student-ready-title">Check this computer when you have a few minutes</h2>
-            <p>
-              The optional check confirms your Canvas connection and that Safe Online Exam can open the school setup
-              file in Safe Exam Browser.
-            </p>
+            <span className="section-kicker">{t("student.beforeFirstQuiz")}</span>
+            <h2 id="student-ready-title">{t("student.checkComputerTitle")}</h2>
+            <p>{t("student.checkComputerHelp")}</p>
             {readinessBannerError && (
               <p className="field-error" role="alert">
                 {readinessBannerError}
@@ -67,15 +66,15 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
           </div>
           <div className="student-onboarding-actions">
             <button className="button secondary" type="button" onClick={() => setShowSetupCheck(true)}>
-              <ShieldCheck size={16} /> Run setup check
+              <ShieldCheck size={16} /> {t("student.runCheck")}
             </button>
             <button
               className="icon-button"
               type="button"
               onClick={() => void dismissReadinessBanner()}
               disabled={dismissingReadinessBanner}
-              title="Dismiss setup-check reminder"
-              aria-label="Dismiss setup-check reminder"
+              title={t("student.dismissCheckReminder")}
+              aria-label={t("student.dismissCheckReminder")}
             >
               <X size={17} />
             </button>
@@ -86,14 +85,14 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
       <section className="work-surface">
         <div className="list-header">
           <div>
-            <h2>Quizzes</h2>
-            <p>Open each quiz in Safe Exam Browser.</p>
+            <h2>{t("student.quizzes")}</h2>
+            <p>{t("student.openQuizzesHelp")}</p>
           </div>
         </div>
         {data.availabilityIncomplete === true && quizzes.length > 0 && (
           <div className="notice error" role="alert">
             <AlertCircle size={17} />
-            <span>Some quizzes could not be checked. Reopen Safe Online Exam in a moment.</span>
+            <span>{t("student.availabilityIncomplete")}</span>
           </div>
         )}
         <div className="content-list">
@@ -103,14 +102,14 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
                 <span className="status-dot on" />
                 <div>
                   <h3>{quiz.title}</h3>
-                  <p>{quiz.quizTypeDisplay || "Canvas quiz"}</p>
+                  <p>{quiz.quizTypeDisplay || t("student.canvasQuiz")}</p>
                 </div>
               </div>
-              <span className="status-pill enabled">Safe Exam Browser required</span>
+              <span className="status-pill enabled">{t("student.browserRequired")}</span>
               <SebLaunchButton
                 grantUrl={quiz.configGrantUrl || quiz.configUrl}
                 token={data.configGrantToken}
-                label="Launch"
+                label={t("student.launch")}
                 browserReturnUrl={data.browserReturnUrl}
                 handoffPurpose="student-list"
               />
@@ -118,12 +117,8 @@ export function StudentDashboard({ data }: { data: Record<string, any> }) {
           ))}
           {quizzes.length === 0 && (
             <EmptyState
-              title={data.availabilityIncomplete === true ? "Quizzes could not be checked" : "No quizzes available"}
-              message={
-                data.availabilityIncomplete === true
-                  ? "Reopen Safe Online Exam in a moment."
-                  : "There are no Safe Online Exam quizzes available to you in this course right now."
-              }
+              title={data.availabilityIncomplete === true ? t("student.quizzesUnverified") : t("student.noQuizzes")}
+              message={data.availabilityIncomplete === true ? t("student.reopenLater") : t("student.noQuizzesHelp")}
             />
           )}
         </div>

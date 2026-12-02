@@ -1,5 +1,5 @@
 import { formatMessage } from "../../lib/i18n-format.js";
-import { t } from "../../lib/i18n.js";
+import { getLocale, t } from "../../lib/i18n.js";
 import { AlertCircle, Check, Eye, EyeOff, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -407,7 +407,7 @@ export function passwordValidationMessage(
   const violation = sebPasswordPolicyViolation(value);
   const normalized = normalizeSebPassword(value);
   if (violation === "control-character") {
-    return sebPasswordPolicyMessage(purpose, violation);
+    return sebPasswordPolicyMessage(purpose, violation, getLocale());
   }
   if (!normalized) {
     return options.required
@@ -417,7 +417,7 @@ export function passwordValidationMessage(
       : null;
   }
   if (violation) {
-    return sebPasswordPolicyMessage(purpose, violation);
+    return sebPasswordPolicyMessage(purpose, violation, getLocale());
   }
   if (!evaluateSebPasswordRequirements(normalized, options.otherPassword).differsFromOtherPassword) {
     return t("instructor.startAndExitPasswordsMustBeDifferent");

@@ -1,3 +1,5 @@
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { Shield } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MessagePage } from "../../components/feedback.js";
@@ -13,7 +15,7 @@ export function SebSessionStartPage({ data }: { data: Record<string, any> }) {
     pending.current ??= (async () => {
       const hash = await readSebConfigKeyHash();
       const path = safeSameOriginNavigationTarget(data.startPath, "");
-      if (!hash || !path) throw new Error("Reopen this quiz from Canvas in Safe Exam Browser.");
+      if (!hash || !path) throw new Error(t("seb.reopenQuizInSeb"));
       return requestJson(path, {
         method: "POST",
         credentials: "omit",
@@ -26,12 +28,12 @@ export function SebSessionStartPage({ data }: { data: Record<string, any> }) {
         if (!active) return;
         const target = new URL(result.sessionUrl);
         if (target.protocol !== "https:" || target.origin !== data.canvasOrigin) {
-          throw new Error("Canvas returned an invalid launch destination.");
+          throw new Error(t("seb.invalidDestination"));
         }
         window.location.replace(target.toString());
       })
       .catch((failure) => {
-        if (active) setError(errorMessage(failure, "Canvas could not open this quiz."));
+        if (active) setError(errorMessage(failure, t("seb.cannotOpenQuiz")));
       });
     return () => {
       active = false;
@@ -40,10 +42,8 @@ export function SebSessionStartPage({ data }: { data: Record<string, any> }) {
   return (
     <MessagePage
       icon={<Shield />}
-      title={error ? "Quiz could not open" : "Opening your quiz"}
-      message={
-        error ? `${error} Quit Safe Exam Browser, return to Canvas, and start a new launch.` : "Connecting to Canvas…"
-      }
+      title={error ? t("seb.quizNotOpened") : t("seb.openingQuiz")}
+      message={error ? formatMessage("seb.sessionStartRecovery", { error }) : t("seb.connectingToCanvas")}
     />
   );
 }

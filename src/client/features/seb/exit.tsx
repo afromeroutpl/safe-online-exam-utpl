@@ -1,3 +1,5 @@
+import { t } from "../../lib/i18n.js";
+import { formatMessage } from "../../lib/i18n-format.js";
 import { Check, LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -8,22 +10,18 @@ export function SebExitPage({ data }: { data: Record<string, any> }) {
   return (
     <MessagePage
       icon={<Check />}
-      title="Assessment Complete"
-      message={
-        quitUrl
-          ? "Safe Exam Browser will close this session automatically. Use the button if it stays open."
-          : "Return to the submitted assessment results page to finish closing Safe Exam Browser."
-      }
+      title={t("seb.assessmentComplete")}
+      message={quitUrl ? t("seb.autoQuitHelp") : t("seb.returnResultsToQuit")}
       action={
         quitUrl ? (
           <AutoRedirectAction
             url={quitUrl}
-            label="Quit Safe Exam Browser"
+            label={t("seb.quitBrowser")}
             icon={<LogOut size={16} />}
             seconds={2}
             linkId="sebQuitLink"
-            statusLabel="Quitting automatically"
-            doneLabel="Quitting now"
+            statusLabel={t("seb.quittingAutomatically")}
+            doneLabel={t("seb.quittingNow")}
           />
         ) : undefined
       }
@@ -70,7 +68,7 @@ function AutoRedirectAction({
         <div className="countdown-row">
           <div>
             <strong>{statusLabel}</strong>
-            <span>{remaining > 0 ? `${remaining}s remaining` : doneLabel}</span>
+            <span>{remaining > 0 ? formatMessage("seb.secondsRemaining", { seconds: remaining }) : doneLabel}</span>
           </div>
           <a className="button primary countdown-button" id={linkId} href={url}>
             {icon} {label}
@@ -88,11 +86,11 @@ export function SebQuitPage({ data }: { data: Record<string, any> }) {
   return (
     <MessagePage
       icon={<LogOut />}
-      title="Safe Exam Browser Closing"
-      message="Safe Exam Browser should close this session. Use the button again if this window remains open."
+      title={t("seb.browserClosing")}
+      message={t("seb.browserClosingHelp")}
       action={
         <a className="button primary" id="sebLegacyQuitLink" href={data.legacyQuitUrl || data.quitUrl}>
-          Quit again
+          {t("seb.quitAgain")}
         </a>
       }
     />
