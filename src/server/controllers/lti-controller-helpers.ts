@@ -103,19 +103,8 @@ export function isAllowedTargetLinkUri(targetLinkUri: string, toolUrl: string): 
 
 export function renderDeploymentConfigurationError(): string {
   return renderFallbackHtml(
-    "LTI Deployment Configuration Required",
-    [
-      "<h1>LTI Deployment Configuration Required</h1>",
-      "<p>Canvas launched this tool with a deployment ID that this service does not yet allow.</p>",
-      "<p>This usually means the tool was installed in another Canvas course or account after the service was configured.</p>",
-      "<h2>For the Canvas and service administrator</h2>",
-      "<ol>",
-      "<li>Find the installed external app's Canvas <code>deployment_id</code>. The Canvas External Tools API returns it for the course or account app.</li>",
-      "<li>Add that ID to the service's <code>LTI_DEPLOYMENT_ID</code> allowlist without removing existing IDs.</li>",
-      "<li>Deploy a new service revision, then reopen this tool from Canvas.</li>",
-      "</ol>",
-      "<p>For a deliberate self-service rollout, an administrator may instead set <code>LTI_DEPLOYMENT_ID_CHECKING_ENABLED=false</code>. That accepts any signed deployment from this configured Canvas issuer and client ID.</p>"
-    ].join("")
+    serverMessage("server.lti.deploymentConfigTitle"),
+    serverMessage("server.lti.deploymentConfigHtml")
   );
 }
 

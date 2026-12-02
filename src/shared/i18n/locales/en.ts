@@ -934,22 +934,28 @@ export const en = {
   "server.seb.configChanged": "Safe Online Exam configuration changed while this launch was being prepared.",
   "server.seb.configRateLimit": "Too many configuration requests",
   "server.seb.availabilityUnverified": "Canvas availability could not be verified right now.",
-  "server.seb.assessmentUnavailable": "Canvas is not currently making this assessment available to your account. If it was just published, refresh Canvas and try again in a few seconds.",
+  "server.seb.assessmentUnavailable":
+    "Canvas is not currently making this assessment available to your account. If it was just published, refresh Canvas and try again in a few seconds.",
   "server.seb.authorizationRequired": "Canvas authorization is required before opening this assessment.",
   "server.seb.verifiedStudent": "Verified student Canvas launch required",
   "server.seb.handoffUnavailable": "Canvas session handoff is unavailable",
   "server.seb.reconnect": "Canvas connection must be completed again before using Safe Online Exam.",
   "server.seb.connectionUnverified": "Canvas could not verify the student session connection.",
-  "server.seb.launchBeforeDownload": "Launch this assessment from Canvas before downloading its Safe Online Exam configuration.",
+  "server.seb.launchBeforeDownload":
+    "Launch this assessment from Canvas before downloading its Safe Online Exam configuration.",
   "server.seb.invalidGrant": "Invalid or expired configuration grant",
   "server.seb.availabilityExpired": "Canvas learner availability expired. Return to Canvas and reopen the assessment.",
-  "server.seb.connectionUnavailable": "Canvas connection is no longer available. Reopen Safe Online Exam from Canvas to continue.",
-  "server.seb.sessionUnavailable": "Canvas session creation is temporarily unavailable. Return to Canvas and try again.",
-  "server.seb.configGenerationFailed": "Unable to generate this Safe Online Exam configuration. Ask the instructor to verify the quiz settings.",
+  "server.seb.connectionUnavailable":
+    "Canvas connection is no longer available. Reopen Safe Online Exam from Canvas to continue.",
+  "server.seb.sessionUnavailable":
+    "Canvas session creation is temporarily unavailable. Return to Canvas and try again.",
+  "server.seb.configGenerationFailed":
+    "Unable to generate this Safe Online Exam configuration. Ask the instructor to verify the quiz settings.",
   "server.seb.certificateMissing": "Safe Online Exam configuration encryption certificate is not configured",
   "server.seb.setupRateLimit": "Too many setup-check configuration requests",
   "server.seb.setupGenerationFailed": "Unable to generate the Safe Online Exam setup check configuration.",
-  "server.seb.invalidSetupProof": "This Safe Online Exam setup check configuration could not be verified. Reopen the setup check from Canvas using the Safe Online Exam button.",
+  "server.seb.invalidSetupProof":
+    "This Safe Online Exam setup check configuration could not be verified. Reopen the setup check from Canvas using the Safe Online Exam button.",
   "server.seb.launchFromCanvas": "Launch this assessment from Canvas.",
   "server.seb.toolRateLimit": "Too many Safe Online Exam tool requests",
   "server.seb.requirementRateLimit": "Too many Safe Online Exam requirement checks",
@@ -957,7 +963,8 @@ export const en = {
   "server.seb.invalidAccessProof": "Invalid or expired Safe Online Exam access proof",
   "server.seb.codeRateLimit": "Too many Safe Online Exam access-code requests",
   "server.seb.proofPostRequired": "Use POST to redeem a Safe Online Exam access proof",
-  "server.seb.invalidConfigProof": "This Safe Online Exam configuration could not be verified. It may be stale, incorrect, or modified. Download a fresh configuration from Canvas and reopen the quiz.",
+  "server.seb.invalidConfigProof":
+    "This Safe Online Exam configuration could not be verified. It may be stale, incorrect, or modified. Download a fresh configuration from Canvas and reopen the quiz.",
   "server.seb.availabilityNoLongerVerified": "Canvas availability for this assessment is no longer verified.",
   "server.seb.proofSettingsChanged": "Safe Online Exam settings changed while this proof was being prepared.",
   "server.seb.notRequired": "Safe Online Exam is not required for this quiz",
@@ -975,9 +982,11 @@ export const en = {
   "server.oauth.clientIdMissing": "Canvas API OAuth client id is not configured",
   "server.oauth.openFromTool": "Open Canvas authorization from the Safe Online Exam tool.",
   "server.lti.adminAuthorizationTitle": "Canvas Administrator Authorization Required",
-  "server.lti.adminAuthorizationMessage": "Authorize Canvas access so the school dashboard can discover courses and perform approved recovery actions.",
+  "server.lti.adminAuthorizationMessage":
+    "Authorize Canvas access so the school dashboard can discover courses and perform approved recovery actions.",
   "server.lti.adminTitle": "Safe Online Exam Administration",
-  "server.lti.courseAuthorizationMessage": "Authorize Canvas access so this tool can read quizzes and set access codes.",
+  "server.lti.courseAuthorizationMessage":
+    "Authorize Canvas access so this tool can read quizzes and set access codes.",
   "server.lti.requiredTitle": "Safe Online Exam Required",
   "server.lti.connectTitle": "Connect Canvas",
   "server.lti.launchRateLimit": "Too many LTI launch attempts",
@@ -985,11 +994,13 @@ export const en = {
   "server.page.invalidEnvelopeTitle": "Invalid LTI Launch",
   "server.page.invalidEnvelopeHtml": "<h1>Invalid LTI Launch</h1><p>Invalid launch envelope.</p>",
   "server.page.launchErrorTitle": "LTI Launch Error",
-  "server.page.launchErrorHtml": "<h1>LTI Launch Error</h1><p>Canvas could not complete this launch. Return to the course and open Safe Online Exam again. If the problem continues, ask a Canvas administrator to verify the app installation.</p>",
+  "server.page.launchErrorHtml":
+    "<h1>LTI Launch Error</h1><p>Canvas could not complete this launch. Return to the course and open Safe Online Exam again. If the problem continues, ask a Canvas administrator to verify the app installation.</p>",
   "server.page.missingIdTokenTitle": "LTI Launch Error",
   "server.page.missingIdTokenHtml": "<h1>LTI Launch Error</h1><p>Canvas did not provide an LTI id_token.</p>",
   "server.page.loginParamsTitle": "LTI Login Error",
-  "server.page.loginParamsHtml": "<h1>LTI Login Error</h1><p>Canvas did not provide the required OIDC login parameters.</p>",
+  "server.page.loginParamsHtml":
+    "<h1>LTI Login Error</h1><p>Canvas did not provide the required OIDC login parameters.</p>",
   "server.page.invalidPlatformTitle": "LTI Login Error",
   "server.page.invalidPlatformHtml": "<h1>LTI Login Error</h1><p>Invalid LTI platform or target.</p>",
   "server.page.launchRoleTitle": "LTI Launch",
@@ -997,56 +1008,80 @@ export const en = {
   "server.page.launchRequiredTitle": "Canvas Launch Required",
   "server.page.launchRequiredHtml": "<h1>Canvas Launch Required</h1><p>Please reopen this assessment from Canvas.</p>",
   "server.page.exitUnavailableTitle": "Exit Link Unavailable",
-  "server.page.exitUnavailableHtml": "<h1>Exit link unavailable</h1><p>Return to the submitted assessment results page, or ask your proctor for help.</p>",
+  "server.page.exitUnavailableHtml":
+    "<h1>Exit link unavailable</h1><p>Return to the submitted assessment results page, or ask your proctor for help.</p>",
   "server.page.exitUnavailableShortTitle": "Exit Link Unavailable",
   "server.page.exitUnavailableShortHtml": "<h1>Exit link unavailable</h1>",
   "server.page.contentMissingTitle": "Launch Content Not Found",
   "server.page.contentMissingHtml": "<h1>Launch content not found</h1>",
   "server.page.reopenTitle": "Canvas Launch Required",
-  "server.page.reopenHtml": "<h1>Reopen this quiz from Canvas</h1><p>Return to your Canvas course and select the quiz to start a new launch.</p>",
+  "server.page.reopenHtml":
+    "<h1>Reopen this quiz from Canvas</h1><p>Return to your Canvas course and select the quiz to start a new launch.</p>",
   "server.page.quitManualTitle": "Use Safe Online Exam to Quit",
-  "server.page.quitManualHtml": "<h1>Automatic quit is unavailable</h1><p>Use Safe Exam Browser's native Quit command and the proctor-provided quit password.</p>",
+  "server.page.quitManualHtml":
+    "<h1>Automatic quit is unavailable</h1><p>Use Safe Exam Browser's native Quit command and the proctor-provided quit password.</p>",
   "server.page.reconnectTitle": "Reconnect Canvas",
-  "server.page.reconnectHtml": "<h1>Canvas connection is required.</h1><p>Return to Canvas, reconnect Safe Online Exam, and launch this assessment again.</p>",
+  "server.page.reconnectHtml":
+    "<h1>Canvas connection is required.</h1><p>Return to Canvas, reconnect Safe Online Exam, and launch this assessment again.</p>",
   "server.page.availabilityTitle": "Canvas Availability Unverified",
-  "server.page.availabilityHtml": "<h1>Canvas availability could not be verified.</h1><p>Wait a moment, return to Canvas, and try again.</p>",
+  "server.page.availabilityHtml":
+    "<h1>Canvas availability could not be verified.</h1><p>Wait a moment, return to Canvas, and try again.</p>",
   "server.seb.videoMissing": "Video not found",
   "server.seb.notConfiguredShort": "Safe Online Exam is not fully configured for this assessment",
   "server.seb.configChangedShort": "Safe Online Exam configuration changed while this launch was being prepared",
   "server.page.deepLinkTitle": "Deep Linking Removed",
-  "server.page.deepLinkHtml": "<h1>Deep Linking Removed</h1><p>Use the Safe Online Exam course navigation app to manage secure assessment requirements.</p>",
+  "server.page.deepLinkHtml":
+    "<h1>Deep Linking Removed</h1><p>Use the Safe Online Exam course navigation app to manage secure assessment requirements.</p>",
   "server.page.canvasConfigTitle": "Canvas Configuration Error",
-  "server.page.canvasConfigHtml": "<h1>Canvas Configuration Error</h1><p>Canvas did not provide the required signed user identity. Ask a Canvas administrator to refresh this tool's LTI Developer Key configuration, then reopen the tool from Canvas.</p>",
+  "server.page.canvasConfigHtml":
+    "<h1>Canvas Configuration Error</h1><p>Canvas did not provide the required signed user identity. Ask a Canvas administrator to refresh this tool's LTI Developer Key configuration, then reopen the tool from Canvas.</p>",
   "server.page.forbiddenCourseTitle": "Forbidden",
   "server.page.forbiddenCourseHtml": "<h1>Forbidden</h1><p>Reopen this tool from Canvas course navigation.</p>",
   "server.page.forbiddenIdentityTitle": "Forbidden",
   "server.page.forbiddenIdentityHtml": "<h1>Forbidden</h1><p>The launch identity does not match this session.</p>",
   "server.page.authorizationTitle": "Canvas Authorization Required",
-  "server.page.authorizationHtml": "<h1>Canvas Authorization Required</h1><p>Launch this tool from a Canvas course.</p>",
+  "server.page.authorizationHtml":
+    "<h1>Canvas Authorization Required</h1><p>Launch this tool from a Canvas course.</p>",
   "server.page.invalidAssessmentLaunchTitle": "Invalid LTI Launch",
-  "server.page.invalidAssessmentLaunchHtml": "<h1>Invalid LTI Launch</h1><p>Please launch this assessment from Canvas.</p>",
+  "server.page.invalidAssessmentLaunchHtml":
+    "<h1>Invalid LTI Launch</h1><p>Please launch this assessment from Canvas.</p>",
   "server.page.assessmentLaunchRequiredTitle": "Canvas Launch Required",
-  "server.page.assessmentLaunchRequiredHtml": "<h1>Canvas Launch Required</h1><p>Please open this assessment from Canvas before using Safe Online Exam.</p>",
+  "server.page.assessmentLaunchRequiredHtml":
+    "<h1>Canvas Launch Required</h1><p>Please open this assessment from Canvas before using Safe Online Exam.</p>",
   "server.page.forbiddenAssessmentTitle": "Forbidden",
-  "server.page.forbiddenAssessmentHtml": "<h1>Forbidden</h1><p>This assessment is not in the launched Canvas course.</p>",
+  "server.page.forbiddenAssessmentHtml":
+    "<h1>Forbidden</h1><p>This assessment is not in the launched Canvas course.</p>",
   "server.page.assessmentUnavailableTitle": "Assessment Not Available",
-  "server.page.assessmentUnavailableHtml": "<h1>Canvas is not currently making this assessment available to your account.</h1><p>If it was just published, refresh Canvas and try again in a few seconds. Otherwise, ask your instructor to check publication, availability dates, and differentiated assignments.</p>",
+  "server.page.assessmentUnavailableHtml":
+    "<h1>Canvas is not currently making this assessment available to your account.</h1><p>If it was just published, refresh Canvas and try again in a few seconds. Otherwise, ask your instructor to check publication, availability dates, and differentiated assignments.</p>",
   "server.page.courseUpdatingTitle": "Course Update in Progress",
-  "server.page.courseUpdatingHtml": "<h1>Course Update in Progress</h1><p>Safe Online Exam is finishing another update for this course. Your verified Canvas session is still active.</p><p><a href=\"/lti/launch\">Try again</a></p>",
+  "server.page.courseUpdatingHtml":
+    '<h1>Course Update in Progress</h1><p>Safe Online Exam is finishing another update for this course. Your verified Canvas session is still active.</p><p><a href="/lti/launch">Try again</a></p>',
   "server.lti.invalidLaunchTitle": "Invalid LTI Launch",
-  "server.lti.invalidLaunchHtml": "<h1>Invalid LTI Launch</h1><p>The signed Canvas launch could not be verified. Reopen the tool from Canvas.</p><p>If this continues, ask a Canvas administrator to check the tool registration, deployment ID, issuer, and platform signing keys.</p>",
+  "server.lti.invalidLaunchHtml":
+    "<h1>Invalid LTI Launch</h1><p>The signed Canvas launch could not be verified. Reopen the tool from Canvas.</p><p>If this continues, ask a Canvas administrator to check the tool registration, deployment ID, issuer, and platform signing keys.</p>",
   "server.lti.placementTitle": "Canvas LTI Placement Configuration Error",
-  "server.lti.placementHtml": "<h1>Canvas LTI Placement Configuration Error</h1><p>The launch did not include the context fields required for its Canvas placement.</p><p>Refresh the LTI Developer Key from this service's current <code>/lti/config</code>, then reinstall or refresh the root-account app registration.</p>",
+  "server.lti.placementHtml":
+    "<h1>Canvas LTI Placement Configuration Error</h1><p>The launch did not include the context fields required for its Canvas placement.</p><p>Refresh the LTI Developer Key from this service's current <code>/lti/config</code>, then reinstall or refresh the root-account app registration.</p>",
   "server.lti.adminRoleTitle": "Canvas Administrator Role Required",
-  "server.lti.adminRoleHtml": "<h1>Canvas Administrator Role Required</h1><p>Canvas marked this user as a root-account administrator but did not include a standard signed administrator role in the LTI launch.</p><p>Confirm the user is assigned an administrator role in the root account and reopen the tool.</p>",
+  "server.lti.adminRoleHtml":
+    "<h1>Canvas Administrator Role Required</h1><p>Canvas marked this user as a root-account administrator but did not include a standard signed administrator role in the LTI launch.</p><p>Confirm the user is assigned an administrator role in the root account and reopen the tool.</p>",
   "server.lti.rootAdminTitle": "Canvas Root Administrator Required",
-  "server.lti.rootAdminHtml": "<h1>Canvas Root Administrator Required</h1><p>This launch was not signed by Canvas as a root-account administrator.</p><p>Sign in directly as an administrator assigned at the root account. Do not launch while masquerading as another user or from a subaccount administrator account.</p>",
+  "server.lti.rootAdminHtml":
+    "<h1>Canvas Root Administrator Required</h1><p>This launch was not signed by Canvas as a root-account administrator.</p><p>Sign in directly as an administrator assigned at the root account. Do not launch while masquerading as another user or from a subaccount administrator account.</p>",
   "server.lti.adminConfigTitle": "Canvas Administrator Launch Configuration Error",
-  "server.lti.adminConfigHtml": "<h1>Canvas Administrator Launch Configuration Error</h1><p>Canvas did not provide the signed account identifiers required by the administrator dashboard.</p><p>Refresh the LTI Developer Key from this service's current <code>/lti/config</code>, confirm the app is installed at the root account, and reopen the tool.</p>",
+  "server.lti.adminConfigHtml":
+    "<h1>Canvas Administrator Launch Configuration Error</h1><p>Canvas did not provide the signed account identifiers required by the administrator dashboard.</p><p>Refresh the LTI Developer Key from this service's current <code>/lti/config</code>, confirm the app is installed at the root account, and reopen the tool.</p>",
   "server.lti.cookieTitle": "Canvas Launch Cookie Blocked",
-  "server.lti.cookieHtml": "<h1>Canvas Launch Cookie Blocked</h1><p>The browser did not return the short-lived security cookie created when Canvas opened this tool.</p><p>Close other launch or authorization windows, return to your Canvas course, and open the tool again in the same browser. If it still fails, open Canvas in a full browser window and allow cookies for Canvas and this tool.</p>",
+  "server.lti.cookieHtml":
+    "<h1>Canvas Launch Cookie Blocked</h1><p>The browser did not return the short-lived security cookie created when Canvas opened this tool.</p><p>Close other launch or authorization windows, return to your Canvas course, and open the tool again in the same browser. If it still fails, open Canvas in a full browser window and allow cookies for Canvas and this tool.</p>",
   "server.lti.signingKeyTitle": "Canvas Signing-Key Error",
-  "server.lti.signingKeyHtml": "<h1>Canvas Signing-Key Error</h1><p>Canvas signed this launch with an RSA key smaller than 2048 bits, so the tool rejected it.</p><p>A Canvas administrator must rotate the platform LTI signing keys, restart Canvas's web service, and reopen the tool to issue a fresh launch. Do not lower the tool's signature-verification requirements.</p>",
+  "server.lti.signingKeyHtml":
+    "<h1>Canvas Signing-Key Error</h1><p>Canvas signed this launch with an RSA key smaller than 2048 bits, so the tool rejected it.</p><p>A Canvas administrator must rotate the platform LTI signing keys, restart Canvas's web service, and reopen the tool to issue a fresh launch. Do not lower the tool's signature-verification requirements.</p>",
   "server.lti.contentUnavailableTitle": "Canvas Content Unavailable",
-  "server.lti.contentUnavailableHtml": "<h1>Canvas Content Unavailable</h1><p>Canvas could not load course content for course <strong>{courseId}</strong>.</p><p>Canvas returned status {status}. Verify the Developer Key scopes and try again.</p>"
+  "server.lti.contentUnavailableHtml":
+    "<h1>Canvas Content Unavailable</h1><p>Canvas could not load course content for course <strong>{courseId}</strong>.</p><p>Canvas returned status {status}. Verify the Developer Key scopes and try again.</p>",
+  "server.lti.deploymentConfigTitle": "LTI Deployment Configuration Required",
+  "server.lti.deploymentConfigHtml":
+    "<h1>LTI Deployment Configuration Required</h1><p>Canvas launched this tool with a deployment ID that this service does not yet allow.</p><p>This usually means the tool was installed in another Canvas course or account after the service was configured.</p><h2>For the Canvas and service administrator</h2><ol><li>Find the installed external app's Canvas <code>deployment_id</code>. The Canvas External Tools API returns it for the course or account app.</li><li>Add that ID to the service's <code>LTI_DEPLOYMENT_ID</code> allowlist without removing existing IDs.</li><li>Deploy a new service revision, then reopen this tool from Canvas.</li></ol><p>For a deliberate self-service rollout, an administrator may instead set <code>LTI_DEPLOYMENT_ID_CHECKING_ENABLED=false</code>. That accepts any signed deployment from this configured Canvas issuer and client ID.</p>"
 } as const;

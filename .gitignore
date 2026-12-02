@@ -41,3 +41,6 @@ build/
 
 seb-exit-*.png
 seb-exit-*-snapshot.md
+
+# Windows download metadata copied into WSL
+*:Zone.Identifier

@@ -35,6 +35,16 @@ the `DEV_*`/`PROD_*` credential names. New public installations should use the
 canonical names in this guide. In a hardened runtime, any supplied
 `APP_BASE_URL` or `BASE_URL` must match `TOOL_URL`.
 
+## Institutional Language
+
+`APP_DEFAULT_LOCALE` selects the application language: `en` (default) or `es`.
+Regional forms such as `es-EC` are normalized to their base language; unsupported
+values fall back to English. This setting applies to the application UI, Canvas
+detector and localized backend messages, not to Canvas itself or the native SEB
+interface. For Compose, set the variable in the application runtime environment
+file and recreate the app container. Use a new `APP_ASSET_VERSION` when deploying
+changed client assets.
+
 ## PostgreSQL
 
 PostgreSQL 17 or newer is the supported durable store. The application uses ordinary PostgreSQL protocol settings and is not tied to a managed provider.
