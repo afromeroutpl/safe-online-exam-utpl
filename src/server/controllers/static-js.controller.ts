@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Controller, Get, Header, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { AppConfig } from "../config/app-config.js";
+import { AppConfig, resolveAppLocale } from "../config/app-config.js";
+import { translate, type Locale, type TranslationKey } from "../../shared/i18n/index.js";
+import { en } from "../../shared/i18n/locales/en.js";
 import { requestBaseUrl } from "../http/request-url.js";
 import { readDetectorSource } from "../services/detector-source.js";
 
@@ -35,6 +37,7 @@ export class StaticJsController {
       ltiClientId,
       ltiDeploymentIdCheckingEnabled,
       ltiDeploymentIds,
+      this.config?.value.locale ?? resolveAppLocale(),
       process.env.NODE_ENV === "production" && !!configuredBaseUrl
     );
   }
@@ -91,6 +94,7 @@ export class StaticJsController {
     ltiClientId: string,
     ltiDeploymentIdCheckingEnabled: boolean,
     ltiDeploymentIds: string[],
+    locale: Locale,
     cacheable: boolean
   ): Promise<string> {
     const render = () =>
@@ -102,14 +106,15 @@ export class StaticJsController {
           ltiDeploymentIdCheckingEnabled,
           ltiDeploymentIds,
           debugEnabled,
-          diagnosticsEnabled
+          diagnosticsEnabled,
+          locale
         )
       );
     if (!cacheable) {
       return render();
     }
 
-    const cacheKey = `${baseUrl}\n${ltiClientId}\n${String(ltiDeploymentIdCheckingEnabled)}\n${JSON.stringify(ltiDeploymentIds)}\n${String(debugEnabled)}\n${String(diagnosticsEnabled)}`;
+    const cacheKey = `${baseUrl}\n${ltiClientId}\n${String(ltiDeploymentIdCheckingEnabled)}\n${JSON.stringify(ltiDeploymentIds)}\n${String(debugEnabled)}\n${String(diagnosticsEnabled)}\n${locale}`;
     const cached = this.productionDetectorResponses.get(cacheKey);
     if (cached) {
       return cached;
@@ -133,9 +138,10 @@ function configureDetectorSource(
   ltiDeploymentIdCheckingEnabled: boolean,
   ltiDeploymentIds: string[],
   debugEnabled: boolean,
-  diagnosticsEnabled: boolean
+  diagnosticsEnabled: boolean,
+  locale: Locale
 ): string {
-  return source
+  const configured = source
     .replaceAll('"__SEB_BASE_URL__"', JSON.stringify(baseUrl))
     .replaceAll("'__SEB_BASE_URL__'", JSON.stringify(baseUrl))
     .replaceAll('"__LTI_CLIENT_ID__"', JSON.stringify(ltiClientId))
@@ -150,6 +156,21 @@ function configureDetectorSource(
     .replaceAll("'__SEB_DIAGNOSTIC_MODE__'", JSON.stringify(diagnosticsEnabled))
     .replaceAll("'${SEB_BASE_URL}'", JSON.stringify(baseUrl))
     .replaceAll("${SEB_API_KEY}", "");
+  return localizeDetectorSource(configured, locale);
+}
+
+export function localizeDetectorSource(source: string, locale: Locale): string {
+  // Keep the marker a JSON string until runtime so minification cannot specialize the catalog lookup.
+  const encoded = JSON.stringify(JSON.stringify(detectorMessages(locale)));
+  return source.replace(/(["'])__SEB_DETECTOR_MESSAGES__\1/gu, () => encoded);
+}
+
+function detectorMessages(locale: Locale): Record<string, string> {
+  return Object.fromEntries(
+    (Object.keys(en) as TranslationKey[])
+      .filter((key) => key.startsWith("detector."))
+      .map((key) => [key, translate(locale, key)])
+  );
 }
 
 export function renderCanvasThemeLoader(baseUrl: string): string {

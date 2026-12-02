@@ -93,7 +93,7 @@
         const savedState = readExamToolsState(storageKey);
         const sidebar = document.createElement('aside');
         sidebar.id = EXAM_TOOLS_SIDEBAR_ID;
-        sidebar.setAttribute('aria-label', 'Exam tools');
+        sidebar.setAttribute('aria-label', detectorText('detector.examTools', 'Exam tools'));
         sidebar.setAttribute('data-seb-tools-placement', 'automatic');
         sidebar.addEventListener('dragstart', (event) => event.preventDefault());
         sidebar.addEventListener('selectstart', (event) => event.preventDefault());
@@ -112,15 +112,15 @@
         const dragHandle = document.createElement('span');
         dragHandle.className = 'seb-tools-drag-handle';
         dragHandle.setAttribute('aria-hidden', 'true');
-        dragHandle.title = 'Drag to move exam tools';
+        dragHandle.title = detectorText('detector.dragTools', 'Drag to move exam tools');
         dragHandle.textContent = '\u2807';
 
         const title = document.createElement('div');
         title.className = 'seb-tools-title';
         const titleStrong = document.createElement('strong');
-        titleStrong.textContent = 'Exam tools';
+        titleStrong.textContent = detectorText('detector.examTools', 'Exam tools');
         const titleSmall = document.createElement('small');
-        titleSmall.textContent = `${tools.length} available`;
+        titleSmall.textContent = detectorText('detector.toolsAvailable', '{count} available', { count: tools.length });
         title.append(titleStrong, titleSmall);
 
         const controls = document.createElement('div');
@@ -128,8 +128,8 @@
         const resetButton = document.createElement('button');
         resetButton.type = 'button';
         resetButton.className = 'seb-tools-icon-button';
-        resetButton.title = 'Move tools to the best available corner';
-        resetButton.setAttribute('aria-label', 'Move tools to the best available corner');
+        resetButton.title = detectorText('detector.moveTools', 'Move tools to the best available corner');
+        resetButton.setAttribute('aria-label', detectorText('detector.moveTools', 'Move tools to the best available corner'));
         resetButton.textContent = '\u21ba';
         resetButton.addEventListener('click', () => {
             placeExamToolsAutomatically(sidebar);
@@ -138,16 +138,16 @@
         const collapseButton = document.createElement('button');
         collapseButton.type = 'button';
         collapseButton.className = 'seb-tools-icon-button';
-        collapseButton.title = 'Collapse tools';
-        collapseButton.setAttribute('aria-label', 'Collapse exam tools');
+        collapseButton.title = detectorText('detector.collapseTools', 'Collapse tools');
+        collapseButton.setAttribute('aria-label', detectorText('detector.collapseExamTools', 'Collapse exam tools'));
         collapseButton.setAttribute('aria-expanded', String(!sidebar.classList.contains('is-collapsed')));
         collapseButton.textContent = '-';
         collapseButton.addEventListener('click', () => {
             sidebar.classList.toggle('is-collapsed');
             const collapsed = sidebar.classList.contains('is-collapsed');
             collapseButton.textContent = collapsed ? '+' : '-';
-            collapseButton.title = collapsed ? 'Expand tools' : 'Collapse tools';
-            collapseButton.setAttribute('aria-label', collapsed ? 'Expand exam tools' : 'Collapse exam tools');
+            collapseButton.title = collapsed ? detectorText('detector.expandTools', 'Expand tools') : detectorText('detector.collapseTools', 'Collapse tools');
+            collapseButton.setAttribute('aria-label', collapsed ? detectorText('detector.expandExamTools', 'Expand exam tools') : detectorText('detector.collapseExamTools', 'Collapse exam tools'));
             collapseButton.setAttribute('aria-expanded', String(!collapsed));
             clampExamToolsPosition(sidebar);
             persistExamToolsState(storageKey, sidebar);
@@ -161,8 +161,8 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'seb-tool-button';
-            button.title = `Open ${tool.label}`;
-            button.setAttribute('aria-label', `Open ${tool.label}`);
+            button.title = detectorText('detector.openTool', 'Open {name}', { name: tool.label });
+            button.setAttribute('aria-label', detectorText('detector.openTool', 'Open {name}', { name: tool.label }));
             button.addEventListener('click', (event) => openExamTool(event, tool), true);
 
             const mark = document.createElement('span');
@@ -279,7 +279,7 @@
             }
             return parsed.hostname;
         } catch (error) {
-            return 'approved tool';
+            return detectorText('detector.approvedTool', 'approved tool');
         }
     }
 

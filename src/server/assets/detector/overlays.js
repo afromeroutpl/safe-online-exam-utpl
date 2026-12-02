@@ -57,12 +57,12 @@
         const iconColor = isError ? '#b42318' : isSuccess ? '#05603a' : '#075985';
         const iconBackground = isError ? '#fff1f0' : isSuccess ? '#ecfdf3' : '#e0f2fe';
         const iconBorder = isError ? '#fecdca' : isSuccess ? '#abefc6' : '#bae6fd';
-        const title = isError ? 'Something went wrong' : isSuccess ? 'Success' : 'Preparing your quiz';
+        const title = isError ? detectorText('detector.errorTitle', 'Something went wrong') : isSuccess ? detectorText('detector.success', 'Success') : detectorText('detector.preparingQuiz', 'Preparing your quiz');
         const body = isError
-            ? escapeHtml(message || 'The access code could not be entered automatically. Reload the quiz through Safe Online Exam, or ask your instructor for help.')
+            ? escapeHtml(message || detectorText('detector.autoFillFailed', 'The access code could not be entered automatically. Reload the quiz through Safe Online Exam, or ask your instructor for help.'))
             : isSuccess
-                ? 'Entering your quiz now.'
-                : 'Entering the access code automatically.';
+                ? escapeHtml(detectorText('detector.enteringQuiz', 'Entering your quiz now.'))
+                : escapeHtml(detectorText('detector.enteringCode', 'Entering the access code automatically.'));
         card.style.cssText = 'width: min(420px, 100%); background: #ffffff; border: 1px solid #dbe2ea; border-radius: 8px; box-shadow: 0 16px 34px rgba(24,36,56,0.16); padding: 28px; text-align: left;';
         card.innerHTML = `
             <div style="width: 48px; height: 48px; display: grid; place-items: center; margin-bottom: 18px; color: ${iconColor}; background: ${iconBackground}; border: 1px solid ${iconBorder}; border-radius: 8px;">
@@ -75,14 +75,14 @@
                 }
             </div>
             <h2 style="margin: 0 0 10px; color: #182230; font-size: 24px; line-height: 1.15; font-weight: 800;">
-                ${title}
+                ${escapeHtml(title)}
             </h2>
             <p style="margin: 0; color: #667085; font-size: 15px; line-height: 1.45;">
                 ${body}
             </p>
             ${
                 isError
-                    ? '<button type="button" id="seb-access-code-retry-button" style="margin-top: 18px; min-height: 38px; padding: 0 14px; border: 1px solid #0b63ce; border-radius: 8px; background: #0b63ce; color: #ffffff; font-weight: 800; cursor: pointer;">Try again</button>'
+                    ? '<button type="button" id="seb-access-code-retry-button" style="margin-top: 18px; min-height: 38px; padding: 0 14px; border: 1px solid #0b63ce; border-radius: 8px; background: #0b63ce; color: #ffffff; font-weight: 800; cursor: pointer;">' + escapeHtml(detectorText('detector.retry', 'Try again')) + '</button>'
                     : ''
             }
         `;

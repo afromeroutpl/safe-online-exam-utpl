@@ -20,7 +20,7 @@
         const quizInfo = options.quizInfo || extractQuizInfo();
         if (!quizInfo) {
             debugLog('Could not extract quiz info for auto-fill', 'warn');
-            showAccessCodeErrorOverlay('The quiz page could not be identified. Reload the quiz through Safe Online Exam, or ask your instructor for help.');
+            showAccessCodeErrorOverlay(detectorText('detector.quizIdentificationFailed', 'The quiz page could not be identified. Reload the quiz through Safe Online Exam, or ask your instructor for help.'));
             return;
         }
 
@@ -143,7 +143,7 @@
                 releaseAccessCodeAutomation(quizInfo);
                 showAutoFillError(
                     proofResult.errorMessage ||
-                        'Safe Online Exam could not verify this quiz configuration. Reload the quiz through Safe Online Exam, or ask your instructor for help.',
+                        detectorText('detector.verifyFailed', 'Safe Online Exam could not verify this quiz configuration. Reload the quiz through Safe Online Exam, or ask your instructor for help.'),
                     shouldShowAccessCodeErrors
                 );
                 return;
@@ -159,7 +159,7 @@
                 pauseNewQuizAccessCodePrime(quizInfo);
                 releaseAccessCodeAutomation(quizInfo);
                 showAutoFillError(
-                    'The quiz access code could not be retrieved. Reload the quiz in SEB, or ask your instructor for help.',
+                    detectorText('detector.codeUnavailable', 'The quiz access code could not be retrieved. Reload the quiz in SEB, or ask your instructor for help.'),
                     shouldShowAccessCodeErrors
                 );
             }
@@ -168,7 +168,7 @@
             pauseNewQuizAccessCodePrime(quizInfo);
             releaseAccessCodeAutomation(quizInfo);
             showAutoFillError(
-                'The quiz access code could not be retrieved. Check your connection, reload the quiz in SEB, or ask your instructor for help.',
+                detectorText('detector.codeNetworkError', 'The quiz access code could not be retrieved. Check your connection, reload the quiz in SEB, or ask your instructor for help.'),
                 shouldShowAccessCodeErrors
             );
         }
@@ -265,7 +265,7 @@
                 proofToken: null,
                 retryable: true,
                 errorMessage:
-                    'Safe Online Exam could not read the Config Key for this quiz. Reopen the quiz from Canvas using the Safe Online Exam link.'
+                    detectorText('detector.configKeyUnavailable', 'Safe Online Exam could not read the Config Key for this quiz. Reopen the quiz from Canvas using the Safe Online Exam link.')
             };
         }
 
@@ -313,7 +313,7 @@
             return {
                 proofToken: null,
                 errorMessage:
-                    'Safe Online Exam could not verify this quiz configuration because the verification request failed. Check your connection, then reload the quiz through Safe Online Exam.'
+                    detectorText('detector.proofNetworkError', 'Safe Online Exam could not verify this quiz configuration because the verification request failed. Check your connection, then reload the quiz through Safe Online Exam.')
             };
         }
     }
@@ -321,8 +321,8 @@
     function accessProofErrorMessage(status, responseText) {
         const fallback =
             status === 403 || status === 409
-                ? 'This Safe Online Exam configuration could not be verified. It may be stale, incorrect, or modified. Reopen the quiz from Canvas using the Safe Online Exam link.'
-                : 'Safe Online Exam could not verify this quiz configuration. Reload the quiz through Safe Online Exam, or ask your instructor for help.';
+                ? detectorText('detector.configInvalid', 'This Safe Online Exam configuration could not be verified. It may be stale, incorrect, or modified. Reopen the quiz from Canvas using the Safe Online Exam link.')
+                : detectorText('detector.verifyFailed', 'Safe Online Exam could not verify this quiz configuration. Reload the quiz through Safe Online Exam, or ask your instructor for help.');
 
         if (!responseText) {
             return fallback;
@@ -331,7 +331,7 @@
         try {
             const payload = JSON.parse(responseText);
             if (payload && payload.error_code === 'CANVAS_SESSION_AUTHORIZATION_REQUIRED') {
-                return 'Your Canvas connection has expired. Return to Canvas, reconnect Safe Online Exam, then reopen this quiz.';
+                return detectorText('detector.canvasExpired', 'Your Canvas connection has expired. Return to Canvas, reconnect Safe Online Exam, then reopen this quiz.');
             }
             if (payload && (payload.error_code === 'INVALID_SEB_CONFIG_PROOF' || payload.error_code === 'SEB_CONFIGURATION_UNAVAILABLE')) {
                 return fallback;
@@ -528,7 +528,7 @@
                     submitButton: summarizeTraceElement(currentSubmitButton)
                 }), 'warn');
                 releaseAccessCodeAutomation(quizInfo);
-                showAccessCodeErrorOverlay('The Canvas Submit button could not be activated. Try again, or reload the quiz through Safe Online Exam.');
+                showAccessCodeErrorOverlay(detectorText('detector.submitUnavailable', 'The Canvas Submit button could not be activated. Try again, or reload the quiz through Safe Online Exam.'));
                 return;
             }
 
@@ -593,7 +593,7 @@
                 debugLog('Canvas did not show the New Quiz Begin control after access-code submission', 'warn');
                 detectorTrace('new-quiz-begin-timeout', { quizInfo }, 'warn');
                 releaseAccessCodeAutomation(quizInfo);
-                showAccessCodeErrorOverlay('The access code was entered, but Canvas did not show the Begin button. Try again, or reload the quiz through Safe Online Exam.');
+                showAccessCodeErrorOverlay(detectorText('detector.beginUnavailable', 'The access code was entered, but Canvas did not show the Begin button. Try again, or reload the quiz through Safe Online Exam.'));
             }
         }, 30000);
     }

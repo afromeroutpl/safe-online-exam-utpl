@@ -818,5 +818,72 @@ export const es = {
   "seb.checkReadyUnencryptedHelp":
     "Este equipo puede abrir configuraciones de Safe Online Exam y verificarlas con el servicio.",
   "password.serverReuse":
-    "Las contraseñas de inicio y salida deben ser diferentes. No entregues a los estudiantes la contraseña que autoriza salir de SEB."
+    "Las contraseñas de inicio y salida deben ser diferentes. No entregues a los estudiantes la contraseña que autoriza salir de SEB.",
+  "detector.startExam": "Iniciar evaluación segura",
+  "detector.resumeExam": "Continuar evaluación segura",
+  "detector.overviewTitle": "Esta evaluación requiere Safe Exam Browser",
+  "detector.overviewHelp": "Esta evaluación debe realizarse en Safe Exam Browser.",
+  "detector.launchUnavailable":
+    "Safe Online Exam no pudo localizar su instalación en este curso de Canvas. Recarga esta página o solicita ayuda a tu docente o al administrador de Canvas.",
+  "detector.openBrowser": "Abrir Safe Exam Browser",
+  "detector.needsAttention": "Safe Online Exam requiere atención",
+  "detector.openOrReview":
+    "Abre esta evaluación en Safe Exam Browser o permanece aquí para revisar tus intentos anteriores.",
+  "detector.openAssessment": "Abre esta evaluación en Safe Exam Browser.",
+  "detector.viewQuiz": "Ver página de la evaluación",
+  "detector.back": "Regresar",
+  "detector.reload": "Recargar página",
+  "detector.quizIdentificationFailed":
+    "No se pudo identificar la página de la evaluación. Vuelve a abrirla mediante Safe Online Exam o solicita ayuda a tu docente.",
+  "detector.verifyFailed":
+    "Safe Online Exam no pudo verificar la configuración de esta evaluación. Vuelve a abrirla mediante Safe Online Exam o solicita ayuda a tu docente.",
+  "detector.codeUnavailable":
+    "No se pudo obtener el código de acceso de la evaluación. Recarga la evaluación en SEB o solicita ayuda a tu docente.",
+  "detector.codeNetworkError":
+    "No se pudo obtener el código de acceso de la evaluación. Comprueba tu conexión, recarga la evaluación en SEB o solicita ayuda a tu docente.",
+  "detector.configKeyUnavailable":
+    "Safe Online Exam no pudo leer la clave de configuración (Config Key) de esta evaluación. Vuelve a abrirla desde Canvas mediante el enlace de Safe Online Exam.",
+  "detector.proofNetworkError":
+    "Safe Online Exam no pudo verificar la configuración porque falló la solicitud de verificación. Comprueba tu conexión y vuelve a abrir la evaluación mediante Safe Online Exam.",
+  "detector.configInvalid":
+    "No se pudo verificar esta configuración de Safe Online Exam. Puede estar desactualizada, ser incorrecta o haber sido modificada. Vuelve a abrir la evaluación desde Canvas mediante el enlace de Safe Online Exam.",
+  "detector.canvasExpired":
+    "Tu conexión con Canvas ha expirado. Regresa a Canvas, vuelve a conectar Safe Online Exam y abre nuevamente la evaluación.",
+  "detector.submitUnavailable":
+    "No se pudo activar el botón de envío de Canvas. Inténtalo nuevamente o vuelve a abrir la evaluación mediante Safe Online Exam.",
+  "detector.beginUnavailable":
+    "Se ingresó el código de acceso, pero Canvas no mostró el botón de inicio. Inténtalo nuevamente o vuelve a abrir la evaluación mediante Safe Online Exam.",
+  "detector.accessFieldMissing":
+    "No se encontró el campo de código de acceso de Canvas. Recarga la evaluación en SEB o solicita ayuda a tu docente.",
+  "detector.errorTitle": "Ha ocurrido un inconveniente",
+  "detector.success": "Comprobación satisfactoria",
+  "detector.preparingQuiz": "Preparando tu evaluación",
+  "detector.autoFillFailed":
+    "No se pudo ingresar automáticamente el código de acceso. Vuelve a abrir la evaluación mediante Safe Online Exam o solicita ayuda a tu docente.",
+  "detector.enteringQuiz": "Ingresando a tu evaluación.",
+  "detector.enteringCode": "Ingresando automáticamente el código de acceso.",
+  "detector.retry": "Reintentar",
+  "detector.examTools": "Herramientas de evaluación",
+  "detector.dragTools": "Arrastra para mover las herramientas de evaluación",
+  "detector.moveTools": "Mover herramientas a la esquina disponible más adecuada",
+  "detector.collapseTools": "Contraer herramientas",
+  "detector.expandTools": "Expandir herramientas",
+  "detector.collapseExamTools": "Contraer herramientas de evaluación",
+  "detector.expandExamTools": "Expandir herramientas de evaluación",
+  "detector.approvedTool": "herramienta autorizada",
+  "detector.toolsAvailable": "{count} disponibles",
+  "detector.openTool": "Abrir {name}",
+  "detector.submissionUnconfirmed": "No pudimos confirmar el envío de tu evaluación",
+  "detector.classicSubmissionHelp":
+    "Safe Exam Browser permanece abierto. No vuelvas a enviar la evaluación. Regresa a ella y solicita ayuda a tu supervisor o docente.",
+  "detector.returnQuiz": "Regresar a la evaluación",
+  "detector.submittingQuiz": "Enviando tu evaluación",
+  "detector.newSubmissionWaiting":
+    "Esperando que Canvas confirme el envío. Safe Exam Browser se cerrará automáticamente cuando finalice.",
+  "detector.classicSubmissionWaiting":
+    "Espera mientras tus respuestas se envían a Canvas. No cierres Safe Exam Browser.",
+  "detector.submissionPending": "Envío aún no confirmado",
+  "detector.newSubmissionHelp":
+    "Safe Exam Browser permanece abierto. Regresa a la evaluación para comprobar si Canvas muestra algún mensaje y, si es necesario, vuelve a enviarla.",
+  "detector.working": "Procesando"
 } satisfies TranslationCatalog;

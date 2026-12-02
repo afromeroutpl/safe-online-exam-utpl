@@ -765,5 +765,71 @@ export const en = {
   "seb.checkReadyUnencryptedHelp":
     "This computer can open Safe Online Exam configurations and verify them with Safe Online Exam.",
   "password.serverReuse":
-    "Start and exit passwords must be different unique values. Do not give students the password that authorizes quitting SEB."
+    "Start and exit passwords must be different unique values. Do not give students the password that authorizes quitting SEB.",
+  "detector.startExam": "Start secure assessment",
+  "detector.resumeExam": "Resume secure assessment",
+  "detector.overviewTitle": "This assessment requires Safe Exam Browser",
+  "detector.overviewHelp": "This assessment must be taken in Safe Exam Browser.",
+  "detector.launchUnavailable":
+    "Safe Online Exam could not locate its Canvas course installation. Reload this page, or ask your instructor or Canvas administrator for help.",
+  "detector.openBrowser": "Open Safe Exam Browser",
+  "detector.needsAttention": "Safe Online Exam needs attention",
+  "detector.openOrReview": "Open this assessment in Safe Exam Browser, or stay here to review previous attempts.",
+  "detector.openAssessment": "Open this assessment in Safe Exam Browser.",
+  "detector.viewQuiz": "View quiz page",
+  "detector.back": "Back",
+  "detector.reload": "Reload page",
+  "detector.quizIdentificationFailed":
+    "The quiz page could not be identified. Reload the quiz through Safe Online Exam, or ask your instructor for help.",
+  "detector.verifyFailed":
+    "Safe Online Exam could not verify this quiz configuration. Reload the quiz through Safe Online Exam, or ask your instructor for help.",
+  "detector.codeUnavailable":
+    "The quiz access code could not be retrieved. Reload the quiz in SEB, or ask your instructor for help.",
+  "detector.codeNetworkError":
+    "The quiz access code could not be retrieved. Check your connection, reload the quiz in SEB, or ask your instructor for help.",
+  "detector.configKeyUnavailable":
+    "Safe Online Exam could not read the Config Key for this quiz. Reopen the quiz from Canvas using the Safe Online Exam link.",
+  "detector.proofNetworkError":
+    "Safe Online Exam could not verify this quiz configuration because the verification request failed. Check your connection, then reload the quiz through Safe Online Exam.",
+  "detector.configInvalid":
+    "This Safe Online Exam configuration could not be verified. It may be stale, incorrect, or modified. Reopen the quiz from Canvas using the Safe Online Exam link.",
+  "detector.canvasExpired":
+    "Your Canvas connection has expired. Return to Canvas, reconnect Safe Online Exam, then reopen this quiz.",
+  "detector.submitUnavailable":
+    "The Canvas Submit button could not be activated. Try again, or reload the quiz through Safe Online Exam.",
+  "detector.beginUnavailable":
+    "The access code was entered, but Canvas did not show the Begin button. Try again, or reload the quiz through Safe Online Exam.",
+  "detector.accessFieldMissing":
+    "The Canvas access-code field could not be found. Reload the quiz in SEB, or ask your instructor for help.",
+  "detector.errorTitle": "Something went wrong",
+  "detector.success": "Success",
+  "detector.preparingQuiz": "Preparing your quiz",
+  "detector.autoFillFailed":
+    "The access code could not be entered automatically. Reload the quiz through Safe Online Exam, or ask your instructor for help.",
+  "detector.enteringQuiz": "Entering your quiz now.",
+  "detector.enteringCode": "Entering the access code automatically.",
+  "detector.retry": "Try again",
+  "detector.examTools": "Exam tools",
+  "detector.dragTools": "Drag to move exam tools",
+  "detector.moveTools": "Move tools to the best available corner",
+  "detector.collapseTools": "Collapse tools",
+  "detector.expandTools": "Expand tools",
+  "detector.collapseExamTools": "Collapse exam tools",
+  "detector.expandExamTools": "Expand exam tools",
+  "detector.approvedTool": "approved tool",
+  "detector.toolsAvailable": "{count} available",
+  "detector.openTool": "Open {name}",
+  "detector.submissionUnconfirmed": "We could not confirm your submission",
+  "detector.classicSubmissionHelp":
+    "Safe Exam Browser is still open. Do not submit again — return to your quiz and ask your proctor or instructor for help.",
+  "detector.returnQuiz": "Return to quiz",
+  "detector.submittingQuiz": "Submitting your quiz",
+  "detector.newSubmissionWaiting":
+    "Waiting for Canvas to confirm your submission. Safe Exam Browser will close automatically once it finishes.",
+  "detector.classicSubmissionWaiting":
+    "Please wait while your answers are sent to Canvas. Do not close Safe Exam Browser.",
+  "detector.submissionPending": "Submission not confirmed yet",
+  "detector.newSubmissionHelp":
+    "Safe Exam Browser is still open. Return to your quiz to check for a message from Canvas, then submit again if you need to.",
+  "detector.working": "Working"
 } as const;

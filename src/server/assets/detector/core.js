@@ -6,6 +6,24 @@
     const LTI_DEPLOYMENT_IDS = "__LTI_DEPLOYMENT_IDS__";
     const SERVER_DEBUG_ENABLED = "__SEB_DEBUG_ENABLED__";
     const SERVER_DIAGNOSTIC_MODE = "__SEB_DIAGNOSTIC_MODE__";
+    const DETECTOR_MESSAGES = parseDetectorMessages("__SEB_DETECTOR_MESSAGES__");
+
+    function parseDetectorMessages(value) {
+        try {
+            return JSON.parse(value);
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function detectorText(key, fallback, values = {}) {
+        const messages = DETECTOR_MESSAGES;
+        const text = messages && typeof messages === 'object'
+            && Object.prototype.hasOwnProperty.call(messages, key)
+            && typeof messages[key] === 'string' ? messages[key] : fallback;
+        return text.replace(/\{([A-Za-z][A-Za-z0-9]*)\}/gu, (match, name) =>
+            Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
+    }
     // Diagnostic tracing ships event details (sanitized DOM/URL snapshots) to
     // the trace endpoint. The server only honors it on non-production
     // deployments; see APP_DETECTOR_DIAGNOSTICS_ENABLED.

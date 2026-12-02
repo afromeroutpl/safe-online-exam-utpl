@@ -220,7 +220,7 @@
             }
             if (!completed && (shouldShowMissingFieldError || shouldAttemptAccessCodeAutofill())) {
                 releaseAccessCodeAutomation();
-                showAccessCodeErrorOverlay('The Canvas access-code field could not be found. Reload the quiz in SEB, or ask your instructor for help.');
+                showAccessCodeErrorOverlay(detectorText('detector.accessFieldMissing', 'The Canvas access-code field could not be found. Reload the quiz in SEB, or ask your instructor for help.'));
             } else {
                 releaseAccessCodeAutomation();
                 hideAccessCodeProgressOverlay();
