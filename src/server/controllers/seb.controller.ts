@@ -112,9 +112,7 @@ export class SebController {
     const principal = verifiedLtiPrincipal(request);
     const normalizedQuizId = normalizedPublicSebContentId(quizId);
     if (!principal || principal.courseId !== courseId || !normalizedQuizId || parseNewQuizContentId(normalizedQuizId)) {
-      response
-        .status(403)
-        .send(serverMessage("server.seb.launchBeforeDownload"));
+      response.status(403).send(serverMessage("server.seb.launchBeforeDownload"));
       return;
     }
     const setting = await this.assessments.getSebSettingForQuiz(normalizedQuizId);
@@ -274,7 +272,9 @@ export class SebController {
     }
     requireSebConfigGrantRequestIntegrity(request, this.config, principal);
     if (!this.canvasApi) {
-      return apiError(503, serverMessage("server.seb.handoffUnavailable"), { error_code: "CANVAS_SESSION_UNAVAILABLE" });
+      return apiError(503, serverMessage("server.seb.handoffUnavailable"), {
+        error_code: "CANVAS_SESSION_UNAVAILABLE"
+      });
     }
     try {
       // Do not expose or retain the returned URL. A successful response proves
@@ -311,7 +311,9 @@ export class SebController {
     }
     requireSebConfigGrantRequestIntegrity(request, this.config, principal);
     if (!this.canvasApi) {
-      return apiError(503, serverMessage("server.seb.handoffUnavailable"), { error_code: "CANVAS_SESSION_UNAVAILABLE" });
+      return apiError(503, serverMessage("server.seb.handoffUnavailable"), {
+        error_code: "CANVAS_SESSION_UNAVAILABLE"
+      });
     }
     // This is only a prompt preference. It is intentionally separate from the
     // readiness result and never grants durable device trust.
@@ -483,10 +485,7 @@ export class SebController {
           ...(consumedGrant.launchAttemptId ? { attemptId: consumedGrant.launchAttemptId } : {})
         })
       );
-      response
-        .status(403)
-        .setHeader("cache-control", "no-store")
-        .send(serverMessage("server.seb.availabilityExpired"));
+      response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.availabilityExpired"));
       return;
     }
     try {
@@ -562,9 +561,7 @@ export class SebController {
       response
         .status(400)
         .setHeader("cache-control", "no-store")
-        .send(
-          serverMessage("server.seb.configGenerationFailed")
-        );
+        .send(serverMessage("server.seb.configGenerationFailed"));
     }
   }
 
@@ -677,11 +674,9 @@ export class SebController {
       this.configKey.validateConfigKeyHashForUrl(body?.configKeyHash, proofUrl, expectedConfigKey) ||
       this.configKey.validateConfigKeyHash(request, expectedConfigKey);
     if (!validUrl || !validProof) {
-      return apiError(
-        403,
-        serverMessage("server.seb.invalidSetupProof"),
-        { error_code: "INVALID_SEB_SETUP_CHECK_PROOF" }
-      );
+      return apiError(403, serverMessage("server.seb.invalidSetupProof"), {
+        error_code: "INVALID_SEB_SETUP_CHECK_PROOF"
+      });
     }
     return {
       success: true,
@@ -773,12 +768,7 @@ export class SebController {
     if (!principal || principal.courseId !== courseId || !canonical) {
       response
         .status(403)
-        .send(
-          renderFallbackHtml(
-            serverMessage("server.page.reopenTitle"),
-            serverMessage("server.page.reopenHtml")
-          )
-        );
+        .send(renderFallbackHtml(serverMessage("server.page.reopenTitle"), serverMessage("server.page.reopenHtml")));
       return;
     }
     await this.renderConfigGrantPage(request, response, principal, courseId, canonical);
@@ -1043,10 +1033,7 @@ export class SebController {
       .status(410)
       .setHeader("cache-control", "no-store")
       .send(
-        renderFallbackHtml(
-          serverMessage("server.page.quitManualTitle"),
-          serverMessage("server.page.quitManualHtml")
-        )
+        renderFallbackHtml(serverMessage("server.page.quitManualTitle"), serverMessage("server.page.quitManualHtml"))
       );
   }
 
@@ -1062,7 +1049,12 @@ export class SebController {
       response
         .status(403)
         .setHeader("cache-control", "no-store")
-        .send(renderFallbackHtml(serverMessage("server.page.exitUnavailableShortTitle"), serverMessage("server.page.exitUnavailableShortHtml")));
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.exitUnavailableShortTitle"),
+            serverMessage("server.page.exitUnavailableShortHtml")
+          )
+        );
       return;
     }
     diagnostics.record("exit.quit_requested", { outcome: "observed" });
@@ -1094,7 +1086,12 @@ export class SebController {
       response
         .status(403)
         .setHeader("cache-control", "no-store")
-        .send(renderFallbackHtml(serverMessage("server.page.exitUnavailableShortTitle"), serverMessage("server.page.exitUnavailableShortHtml")));
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.exitUnavailableShortTitle"),
+            serverMessage("server.page.exitUnavailableShortHtml")
+          )
+        );
       return;
     }
     const quitUrl = absoluteUrl(request, request.path, this.config.getApplicationBaseUrl());
@@ -1153,7 +1150,12 @@ export class SebController {
         }
         response
           .status(400)
-          .send(renderFallbackHtml(serverMessage("server.page.invalidEnvelopeTitle"), serverMessage("server.page.invalidEnvelopeHtml")));
+          .send(
+            renderFallbackHtml(
+              serverMessage("server.page.invalidEnvelopeTitle"),
+              serverMessage("server.page.invalidEnvelopeHtml")
+            )
+          );
         return;
       }
       if (
@@ -1222,12 +1224,26 @@ export class SebController {
 
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (!canonicalContentId) {
-      response.status(404).send(renderFallbackHtml(serverMessage("server.page.contentMissingTitle"), serverMessage("server.page.contentMissingHtml")));
+      response
+        .status(404)
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.contentMissingTitle"),
+            serverMessage("server.page.contentMissingHtml")
+          )
+        );
       return;
     }
     const resolved = await this.resolveContentForLaunch(canonicalContentId);
     if (!resolved) {
-      response.status(404).send(renderFallbackHtml(serverMessage("server.page.contentMissingTitle"), serverMessage("server.page.contentMissingHtml")));
+      response
+        .status(404)
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.contentMissingTitle"),
+            serverMessage("server.page.contentMissingHtml")
+          )
+        );
       return;
     }
     const principal = verifiedLtiPrincipal(request);
@@ -1254,7 +1270,14 @@ export class SebController {
     }
     const resolvedCanonicalContentId = canonicalSebConfigContentId(resolved.content.id);
     if (!resolvedCanonicalContentId) {
-      response.status(404).send(renderFallbackHtml(serverMessage("server.page.contentMissingTitle"), serverMessage("server.page.contentMissingHtml")));
+      response
+        .status(404)
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.contentMissingTitle"),
+            serverMessage("server.page.contentMissingHtml")
+          )
+        );
       return;
     }
     if (directLaunch) {
@@ -1516,11 +1539,7 @@ export class SebController {
           sebUserAgent: /SafeExamBrowser|SEB\/|SEB;/iu.test(request.header("user-agent") || "")
         })
       );
-      return apiError(
-        403,
-        serverMessage("server.seb.invalidConfigProof"),
-        { error_code: "INVALID_SEB_CONFIG_PROOF" }
-      );
+      return apiError(403, serverMessage("server.seb.invalidConfigProof"), { error_code: "INVALID_SEB_CONFIG_PROOF" });
     }
     const learnerAdmission = handoffContext?.launchAdmission || null;
     if (learnerAdmission)

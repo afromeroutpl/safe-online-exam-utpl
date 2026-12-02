@@ -132,7 +132,12 @@ export class LtiController {
     if (!hasBoundedLtiValidationEnvelope(body.state, body.id_token)) {
       response
         .status(400)
-        .send(renderFallbackHtml(serverMessage("server.page.invalidEnvelopeTitle"), serverMessage("server.page.invalidEnvelopeHtml")));
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.invalidEnvelopeTitle"),
+            serverMessage("server.page.invalidEnvelopeHtml")
+          )
+        );
       return;
     }
     if (
@@ -207,10 +212,7 @@ export class LtiController {
         response
           .status(410)
           .send(
-            renderFallbackHtml(
-              serverMessage("server.page.deepLinkTitle"),
-              serverMessage("server.page.deepLinkHtml")
-            )
+            renderFallbackHtml(serverMessage("server.page.deepLinkTitle"), serverMessage("server.page.deepLinkHtml"))
           );
         return;
       }
@@ -254,10 +256,7 @@ export class LtiController {
       }
 
       response.send(
-        renderFallbackHtml(
-          serverMessage("server.page.launchRoleTitle"),
-          serverMessage("server.page.launchRoleHtml")
-        )
+        renderFallbackHtml(serverMessage("server.page.launchRoleTitle"), serverMessage("server.page.launchRoleHtml"))
       );
     } catch (error) {
       if (error instanceof CanvasLtiConfigurationError) {
@@ -294,7 +293,10 @@ export class LtiController {
       response
         .status(403)
         .send(
-          renderFallbackHtml(serverMessage("server.page.forbiddenCourseTitle"), serverMessage("server.page.forbiddenCourseHtml"))
+          renderFallbackHtml(
+            serverMessage("server.page.forbiddenCourseTitle"),
+            serverMessage("server.page.forbiddenCourseHtml")
+          )
         );
       return;
     }
@@ -306,7 +308,10 @@ export class LtiController {
       response
         .status(403)
         .send(
-          renderFallbackHtml(serverMessage("server.page.forbiddenIdentityTitle"), serverMessage("server.page.forbiddenIdentityHtml"))
+          renderFallbackHtml(
+            serverMessage("server.page.forbiddenIdentityTitle"),
+            serverMessage("server.page.forbiddenIdentityHtml")
+          )
         );
       return;
     }
@@ -333,10 +338,7 @@ export class LtiController {
       return;
     }
     response.send(
-      renderFallbackHtml(
-        serverMessage("server.page.launchRoleTitle"),
-        serverMessage("server.page.launchRoleHtml")
-      )
+      renderFallbackHtml(serverMessage("server.page.launchRoleTitle"), serverMessage("server.page.launchRoleHtml"))
     );
   }
 
@@ -416,8 +418,7 @@ export class LtiController {
         title: serverMessage("server.lti.adminAuthorizationTitle"),
         view: "api-authorization",
         initialData: {
-          message:
-            serverMessage("server.lti.adminAuthorizationMessage"),
+          message: serverMessage("server.lti.adminAuthorizationMessage"),
           authUrl: "/api/admin/oauth2authorize"
         }
       });
@@ -468,7 +469,12 @@ export class LtiController {
     ) {
       response
         .status(400)
-        .send(renderFallbackHtml(serverMessage("server.page.invalidPlatformTitle"), serverMessage("server.page.invalidPlatformHtml")));
+        .send(
+          renderFallbackHtml(
+            serverMessage("server.page.invalidPlatformTitle"),
+            serverMessage("server.page.invalidPlatformHtml")
+          )
+        );
       return;
     }
     if (

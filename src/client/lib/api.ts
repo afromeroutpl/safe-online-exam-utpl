@@ -202,8 +202,7 @@ function safeErrorMessage(
     status === 403 &&
     !code &&
     detail &&
-    (detail === translate("en", "server.seb.invalidLaunch") ||
-      detail === translate("es", "server.seb.invalidLaunch"))
+    (detail === translate("en", "server.seb.invalidLaunch") || detail === translate("es", "server.seb.invalidLaunch"))
   ) {
     return t("server.seb.invalidLaunch");
   }
