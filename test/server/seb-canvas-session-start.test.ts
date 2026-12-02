@@ -155,3 +155,19 @@ describe("deferred Canvas login", () => {
     ).toBeNull();
   });
 });
+
+describe("localized session rejection", () => {
+  it.each([
+    ["en", "This launch could not be verified or has already been used."],
+    ["es", "El lanzamiento no pudo verificarse, ha expirado o ya fue utilizado."]
+  ])("preserves one-time session consumption in %s", async (locale, message) => {
+    vi.stubEnv("APP_DEFAULT_LOCALE", locale);
+    const f = await fixture();
+    const result = await f.start();
+    expect(result.json).toHaveBeenCalledWith({ success: true, sessionUrl: returnTo + "?session_token=fresh" });
+    const replay = await f.start();
+    expect(replay.status).toHaveBeenCalledWith(403);
+    expect(replay.json).toHaveBeenCalledWith({ success: false, message });
+    expect(f.canvas.getSessionToken).toHaveBeenCalledTimes(1);
+  });
+});

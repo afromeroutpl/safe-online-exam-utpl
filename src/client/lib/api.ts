@@ -198,6 +198,15 @@ function safeErrorMessage(
   if (detail && status === undefined) {
     return detail;
   }
+  if (
+    status === 403 &&
+    !code &&
+    detail &&
+    (detail === translate("en", "server.seb.invalidLaunch") ||
+      detail === translate("es", "server.seb.invalidLaunch"))
+  ) {
+    return t("server.seb.invalidLaunch");
+  }
   if (status === 401 || status === 403) {
     return t("api.unauthorized");
   }

@@ -1,3 +1,4 @@
+import { serverMessage } from "../http/server-i18n.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { Controller, Get, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -61,15 +62,15 @@ export class OAuthController {
     }
     const principal = verifiedLtiPrincipal(request);
     if (!principal) {
-      response.status(401).send("A validated Canvas launch is required");
+      response.status(401).send(serverMessage("server.oauth.launchRequired"));
       return;
     }
     if (!isVerifiedInstructor(principal)) {
-      response.status(403).send("Instructor access is required");
+      response.status(403).send(serverMessage("server.oauth.instructorRequired"));
       return;
     }
     if (!request.sessionID) {
-      response.status(401).send("A validated Canvas session is required");
+      response.status(401).send(serverMessage("server.oauth.sessionRequired"));
       return;
     }
     const userId = principal.canvasUserId;
@@ -79,7 +80,7 @@ export class OAuthController {
       (query.user_id && query.user_id !== userId) ||
       (query.course_id && query.course_id !== courseId)
     ) {
-      response.status(403).send("OAuth identity does not match the validated Canvas launch");
+      response.status(403).send(serverMessage("server.oauth.identityMismatch"));
       return;
     }
     await this.beginAuthorization(
@@ -99,16 +100,16 @@ export class OAuthController {
     }
     const principal = verifiedLtiPrincipal(request);
     if (!principal) {
-      response.status(401).send("A validated Canvas launch is required");
+      response.status(401).send(serverMessage("server.oauth.launchRequired"));
       return;
     }
     const studentPrincipal = principal;
     if (!isVerifiedStudent(principal) || isVerifiedInstructor(principal)) {
-      response.status(403).send("Student access is required");
+      response.status(403).send(serverMessage("server.oauth.studentRequired"));
       return;
     }
     if (!request.sessionID) {
-      response.status(401).send("A validated Canvas session is required");
+      response.status(401).send(serverMessage("server.oauth.sessionRequired"));
       return;
     }
     await this.beginAuthorization(
@@ -128,15 +129,15 @@ export class OAuthController {
     }
     const principal = verifiedLtiPrincipal(request);
     if (!principal) {
-      response.status(401).send("A validated Canvas launch is required");
+      response.status(401).send(serverMessage("server.oauth.launchRequired"));
       return;
     }
     if (!isVerifiedAccountAdmin(principal)) {
-      response.status(403).send("Root-account administrator access is required");
+      response.status(403).send(serverMessage("server.oauth.adminRequired"));
       return;
     }
     if (!request.sessionID) {
-      response.status(401).send("A validated Canvas session is required");
+      response.status(401).send(serverMessage("server.oauth.sessionRequired"));
       return;
     }
     await this.beginAuthorization(
@@ -158,7 +159,7 @@ export class OAuthController {
     if (query.error) {
       response.send(
         renderAppShell({
-          title: "Canvas Authorization Error",
+          title: serverMessage("server.oauth.errorTitle"),
           view: "oauth-error",
           initialData: { error: query.error, description: query.error_description }
         })
@@ -213,7 +214,7 @@ export class OAuthController {
       if (state.purpose === "canvas-student-session-oauth-v1") {
         response.send(
           renderAppShell({
-            title: "Canvas Connected",
+            title: serverMessage("server.oauth.connectedTitle"),
             view: "student-session-connected",
             initialData: { returnUrl: safeLocalRedirect(state.redirectUrl) }
           })
@@ -225,7 +226,7 @@ export class OAuthController {
       // redirects to recover an instructor or administrator management view.
       response.send(
         renderAppShell({
-          title: "Canvas Connected",
+          title: serverMessage("server.oauth.connectedTitle"),
           view: "canvas-oauth-connected",
           initialData: { canvasReturnUrl: canvasReturnUrl(this.config, principal) }
         })
@@ -234,9 +235,9 @@ export class OAuthController {
       diagnostics.failure("oauth.callback", error, { reasonCode: "OAUTH_CALLBACK_FAILED" });
       response.status(400).send(
         renderAppShell({
-          title: "Canvas Authorization Error",
+          title: serverMessage("server.oauth.errorTitle"),
           view: "oauth-error",
-          initialData: { error: "Canvas authorization could not be verified. Return to Canvas and try again." }
+          initialData: { error: serverMessage("server.oauth.verificationFailed") }
         })
       );
     }
@@ -289,7 +290,7 @@ export class OAuthController {
   ): Promise<void> {
     const clientId = this.config.value.canvas.oauthClientId;
     if (!clientId || !request.sessionID) {
-      response.status(500).send("Canvas API OAuth client id is not configured");
+      response.status(500).send(serverMessage("server.oauth.clientIdMissing"));
       return;
     }
     const redirectUri = this.oauthRedirectUri();

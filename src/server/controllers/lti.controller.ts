@@ -1,3 +1,4 @@
+import { serverMessage } from "../http/server-i18n.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { randomUUID } from "node:crypto";
 import { Body, Controller, Get, HttpCode, Logger, Post, Query, Req, Res } from "@nestjs/common";
@@ -111,8 +112,8 @@ export class LtiController {
         .status(400)
         .send(
           renderFallbackHtml(
-            "LTI Launch Error",
-            "<h1>LTI Launch Error</h1><p>Canvas could not complete this launch. Return to the course and open Safe Online Exam again. If the problem continues, ask a Canvas administrator to verify the app installation.</p>"
+            serverMessage("server.page.launchErrorTitle"),
+            serverMessage("server.page.launchErrorHtml")
           )
         );
       return;
@@ -122,8 +123,8 @@ export class LtiController {
         .status(400)
         .send(
           renderFallbackHtml(
-            "LTI Launch Error",
-            "<h1>LTI Launch Error</h1><p>Canvas did not provide an LTI id_token.</p>"
+            serverMessage("server.page.missingIdTokenTitle"),
+            serverMessage("server.page.missingIdTokenHtml")
           )
         );
       return;
@@ -131,14 +132,14 @@ export class LtiController {
     if (!hasBoundedLtiValidationEnvelope(body.state, body.id_token)) {
       response
         .status(400)
-        .send(renderFallbackHtml("Invalid LTI Launch", "<h1>Invalid LTI Launch</h1><p>Invalid launch envelope.</p>"));
+        .send(renderFallbackHtml(serverMessage("server.page.invalidEnvelopeTitle"), serverMessage("server.page.invalidEnvelopeHtml")));
       return;
     }
     if (
       !consumePublicBudget(request, "lti-token-validation", 1_200) ||
       !(await this.distributedAdmission.consumeLtiValidationIp(request))
     ) {
-      response.status(429).setHeader("retry-after", "60").send("Too many LTI launch attempts");
+      response.status(429).setHeader("retry-after", "60").send(serverMessage("server.lti.launchRateLimit"));
       return;
     }
     let verificationStage = "state";
@@ -153,7 +154,7 @@ export class LtiController {
       }
       verificationStage = "state-admission";
       if (!(await this.distributedAdmission.consumeLtiStateValidationAttempt(body.state))) {
-        response.status(429).setHeader("retry-after", "60").send("Too many LTI launch attempts");
+        response.status(429).setHeader("retry-after", "60").send(serverMessage("server.lti.launchRateLimit"));
         return;
       }
       verificationStage = "token";
@@ -207,8 +208,8 @@ export class LtiController {
           .status(410)
           .send(
             renderFallbackHtml(
-              "Deep Linking Removed",
-              "<h1>Deep Linking Removed</h1><p>Use the Safe Online Exam course navigation app to manage secure assessment requirements.</p>"
+              serverMessage("server.page.deepLinkTitle"),
+              serverMessage("server.page.deepLinkHtml")
             )
           );
         return;
@@ -254,8 +255,8 @@ export class LtiController {
 
       response.send(
         renderFallbackHtml(
-          "LTI Launch",
-          "<h1>Launch received</h1><p>Your Canvas role is not authorized for this tool.</p>"
+          serverMessage("server.page.launchRoleTitle"),
+          serverMessage("server.page.launchRoleHtml")
         )
       );
     } catch (error) {
@@ -264,8 +265,8 @@ export class LtiController {
           .status(400)
           .send(
             renderFallbackHtml(
-              "Canvas Configuration Error",
-              "<h1>Canvas Configuration Error</h1><p>Canvas did not provide the required signed user identity. Ask a Canvas administrator to refresh this tool's LTI Developer Key configuration, then reopen the tool from Canvas.</p>"
+              serverMessage("server.page.canvasConfigTitle"),
+              serverMessage("server.page.canvasConfigHtml")
             )
           );
         return;
@@ -293,7 +294,7 @@ export class LtiController {
       response
         .status(403)
         .send(
-          renderFallbackHtml("Forbidden", "<h1>Forbidden</h1><p>Reopen this tool from Canvas course navigation.</p>")
+          renderFallbackHtml(serverMessage("server.page.forbiddenCourseTitle"), serverMessage("server.page.forbiddenCourseHtml"))
         );
       return;
     }
@@ -305,7 +306,7 @@ export class LtiController {
       response
         .status(403)
         .send(
-          renderFallbackHtml("Forbidden", "<h1>Forbidden</h1><p>The launch identity does not match this session.</p>")
+          renderFallbackHtml(serverMessage("server.page.forbiddenIdentityTitle"), serverMessage("server.page.forbiddenIdentityHtml"))
         );
       return;
     }
@@ -333,8 +334,8 @@ export class LtiController {
     }
     response.send(
       renderFallbackHtml(
-        "LTI Launch",
-        "<h1>Launch received</h1><p>Your Canvas role is not authorized for this tool.</p>"
+        serverMessage("server.page.launchRoleTitle"),
+        serverMessage("server.page.launchRoleHtml")
       )
     );
   }
@@ -412,17 +413,17 @@ export class LtiController {
   private async renderAdminView(request: Request, principal: VerifiedAccountAdminPrincipal): Promise<string> {
     if (!(await this.canvasApi.hasAccessToken(principal.canvasUserId, "account_admin"))) {
       return renderAppShell({
-        title: "Canvas Administrator Authorization Required",
+        title: serverMessage("server.lti.adminAuthorizationTitle"),
         view: "api-authorization",
         initialData: {
           message:
-            "Authorize Canvas access so the school dashboard can discover courses and perform approved recovery actions.",
+            serverMessage("server.lti.adminAuthorizationMessage"),
           authUrl: "/api/admin/oauth2authorize"
         }
       });
     }
     return renderAppShell({
-      title: "Safe Online Exam Administration",
+      title: serverMessage("server.lti.adminTitle"),
       view: "admin",
       initialData: {
         userId: principal.canvasUserId,
@@ -446,8 +447,8 @@ export class LtiController {
         .status(400)
         .send(
           renderFallbackHtml(
-            "LTI Login Error",
-            "<h1>LTI Login Error</h1><p>Canvas did not provide the required OIDC login parameters.</p>"
+            serverMessage("server.page.loginParamsTitle"),
+            serverMessage("server.page.loginParamsHtml")
           )
         );
       return;
@@ -456,7 +457,7 @@ export class LtiController {
       !consumePublicBudget(request, "lti-login", 1_200) ||
       !(await this.distributedAdmission.consumeLtiLoginIp(request))
     ) {
-      response.status(429).setHeader("retry-after", "60").send("Too many LTI login requests");
+      response.status(429).setHeader("retry-after", "60").send(serverMessage("server.lti.loginRateLimit"));
       return;
     }
     const configuredClientId = this.config.value.lti.clientId;
@@ -467,7 +468,7 @@ export class LtiController {
     ) {
       response
         .status(400)
-        .send(renderFallbackHtml("LTI Login Error", "<h1>LTI Login Error</h1><p>Invalid LTI platform or target.</p>"));
+        .send(renderFallbackHtml(serverMessage("server.page.invalidPlatformTitle"), serverMessage("server.page.invalidPlatformHtml")));
       return;
     }
     if (
@@ -521,8 +522,8 @@ export class LtiController {
   ): Promise<string> {
     if (!courseId || !userId) {
       return renderFallbackHtml(
-        "Canvas Authorization Required",
-        "<h1>Canvas Authorization Required</h1><p>Launch this tool from a Canvas course.</p>"
+        serverMessage("server.page.authorizationTitle"),
+        serverMessage("server.page.authorizationHtml")
       );
     }
     const hasApiAuthorization = await this.canvasApi.hasAccessToken(userId);
@@ -595,7 +596,7 @@ export class LtiController {
           request,
           courseId,
           userId,
-          "Canvas rejected the saved authorization. Reauthorize Canvas access to continue.",
+          serverMessage("server.quiz.reauthorize"),
           true
         );
       }
@@ -611,8 +612,8 @@ export class LtiController {
         error instanceof CourseResetInProgressError
       ) {
         return renderFallbackHtml(
-          "Course Update in Progress",
-          '<h1>Course Update in Progress</h1><p>Safe Online Exam is finishing another update for this course. Your verified Canvas session is still active.</p><p><a href="/lti/launch">Try again</a></p>'
+          serverMessage("server.page.courseUpdatingTitle"),
+          serverMessage("server.page.courseUpdatingHtml")
         );
       }
       throw error;
@@ -623,12 +624,12 @@ export class LtiController {
     request: Request,
     courseId: string,
     userId: string,
-    message = "Authorize Canvas access so this tool can read quizzes and set access codes.",
+    message = serverMessage("server.lti.courseAuthorizationMessage"),
     reauthorize = false
   ): string {
     const endpoint = reauthorize ? "/api/oauth2reauthorize" : "/api/oauth2authorize";
     return renderAppShell({
-      title: "Canvas Authorization Required",
+      title: serverMessage("server.page.authorizationTitle"),
       view: "api-authorization",
       initialData: {
         courseId,
@@ -644,8 +645,8 @@ export class LtiController {
     const principal = verifiedLtiPrincipal(request);
     if (!principal || principal.courseId !== courseId) {
       return renderFallbackHtml(
-        "Canvas Launch Required",
-        "<h1>Canvas Launch Required</h1><p>Please reopen this assessment from Canvas.</p>"
+        serverMessage("server.page.launchRequiredTitle"),
+        serverMessage("server.page.launchRequiredHtml")
       );
     }
     const assessmentTargetId =
@@ -664,7 +665,7 @@ export class LtiController {
     const configGrantToken = this.configGrantActionToken(request, principal);
     if (target?.setting?.sebRequired && !this.sebDetector.isRequestFromSeb(request, target.setting)) {
       return renderAppShell({
-        title: "Safe Online Exam Required",
+        title: serverMessage("server.lti.requiredTitle"),
         view: "seb-required",
         initialData: {
           courseId,
@@ -706,7 +707,7 @@ export class LtiController {
 
   private renderStudentSessionAuthorizationView(resumeAssessment = false): string {
     return renderAppShell({
-      title: "Connect Canvas",
+      title: serverMessage("server.lti.connectTitle"),
       view: "student-session-authorization",
       initialData: {
         authUrl: "/api/student-session-authorize",

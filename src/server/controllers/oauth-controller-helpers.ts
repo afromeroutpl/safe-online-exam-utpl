@@ -1,3 +1,4 @@
+import { serverMessage } from "../http/server-i18n.js";
 import { createHash } from "node:crypto";
 import type { Request, Response } from "express";
 import { CANVAS_ADMIN_REQUIRED_OAUTH_SCOPES, CANVAS_REQUIRED_OAUTH_SCOPES } from "../../shared/models.js";
@@ -132,7 +133,7 @@ export function rejectNonSameOriginAuthorizationStart(request: Request, response
   if (!fetchSite || fetchSite === "same-origin") {
     return false;
   }
-  response.status(403).send("Open Canvas authorization from the Safe Online Exam tool.");
+  response.status(403).send(serverMessage("server.oauth.openFromTool"));
   return true;
 }
 

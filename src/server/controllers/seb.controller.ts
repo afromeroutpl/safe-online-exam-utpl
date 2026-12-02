@@ -1,3 +1,4 @@
+import { serverMessage } from "../http/server-i18n.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { Controller, Get, Head, Post, Param, Query, Req, Res, Body, Headers } from "@nestjs/common";
 import type { Request, Response } from "express";
@@ -113,7 +114,7 @@ export class SebController {
     if (!principal || principal.courseId !== courseId || !normalizedQuizId || parseNewQuizContentId(normalizedQuizId)) {
       response
         .status(403)
-        .send("Launch this assessment from Canvas before downloading its Safe Online Exam configuration.");
+        .send(serverMessage("server.seb.launchBeforeDownload"));
       return;
     }
     const setting = await this.assessments.getSebSettingForQuiz(normalizedQuizId);
@@ -123,14 +124,14 @@ export class SebController {
     }
     const canonicalContentId = canonicalSebConfigContentId(normalizedQuizId);
     if (!canonicalContentId) {
-      response.status(404).send("Assessment not found");
+      response.status(404).send(serverMessage("server.quiz.assessmentMissing"));
       return;
     }
     const configPath = configGrantEndpoint(courseId, canonicalContentId);
     const readinessRecommended = await this.studentReadinessRecommended(principal);
     response.send(
       renderAppShell({
-        title: "Safe Exam Browser Required",
+        title: serverMessage("server.seb.requiredTitle"),
         view: "seb-required",
         initialData: {
           courseId,
@@ -157,12 +158,12 @@ export class SebController {
   ): Promise<Record<string, unknown>> {
     const principal = verifiedLtiPrincipal(request);
     if (!principal || principal.courseId !== courseId) {
-      return apiError(403, "Verified Canvas launch required", { error_code: "LTI_PRINCIPAL_REQUIRED" });
+      return apiError(403, serverMessage("server.seb.verifiedLaunch"), { error_code: "LTI_PRINCIPAL_REQUIRED" });
     }
     requireSebConfigGrantRequestIntegrity(request, this.config, principal);
     if (requiresStudentSessionHandoff(principal)) {
       if (!this.canvasApi || !(await this.canvasApi.hasSessionTokenAccess(principal.canvasUserId))) {
-        return apiError(403, "Canvas connection is required before opening Safe Online Exam.", {
+        return apiError(403, serverMessage("server.seb.connectionRequired"), {
           error_code: "CANVAS_SESSION_AUTHORIZATION_REQUIRED"
         });
       }
@@ -170,7 +171,7 @@ export class SebController {
     try {
       const target = await this.resolveCurrentConfiguredTarget(courseId, contentId);
       if (!target) {
-        return apiError(409, "Safe Online Exam is not fully configured for this assessment.", {
+        return apiError(409, serverMessage("server.seb.notConfigured"), {
           error_code: "SEB_CONFIGURATION_UNAVAILABLE"
         });
       }
@@ -191,7 +192,7 @@ export class SebController {
           !launchAdmission
         ))
       ) {
-        return apiError(409, "Safe Online Exam configuration changed while this launch was being prepared.", {
+        return apiError(409, serverMessage("server.seb.configChanged"), {
           error_code: "SEB_CONFIGURATION_UNAVAILABLE"
         });
       }
@@ -229,7 +230,7 @@ export class SebController {
       };
     } catch (error) {
       if (error instanceof SebConfigGrantRateLimitError) {
-        return apiError(429, "Too many configuration requests", { error_code: "RATE_LIMITED" });
+        return apiError(429, serverMessage("server.seb.configRateLimit"), { error_code: "RATE_LIMITED" });
       }
       if (error instanceof AssessmentNotAvailableError) {
         const invalidCanvasResponse = error.reason === "invalid_availability";
@@ -238,8 +239,8 @@ export class SebController {
         return apiError(
           status,
           invalidCanvasResponse
-            ? "Canvas availability could not be verified right now."
-            : "Canvas is not currently making this assessment available to your account. If it was just published, refresh Canvas and try again in a few seconds.",
+            ? serverMessage("server.seb.availabilityUnverified")
+            : serverMessage("server.seb.assessmentUnavailable"),
           {
             error_code: invalidCanvasResponse ? "CANVAS_AVAILABILITY_UNVERIFIED" : "ASSESSMENT_NOT_AVAILABLE",
             reason: error.reason
@@ -248,13 +249,13 @@ export class SebController {
       }
       if (error instanceof CanvasApiAuthorizationError || error instanceof CanvasApiPermissionError) {
         logConfigGrantDenial(launchAttemptIdFromError(error), "canvas_authorization", 403);
-        return apiError(403, "Canvas authorization is required before opening this assessment.", {
+        return apiError(403, serverMessage("server.seb.authorizationRequired"), {
           error_code: "CANVAS_SESSION_AUTHORIZATION_REQUIRED"
         });
       }
       if (error instanceof CanvasApiRequestError) {
         logConfigGrantDenial(launchAttemptIdFromError(error), "canvas_unverified", error.status);
-        return apiError(error.status === 429 ? 429 : 503, "Canvas availability could not be verified right now.", {
+        return apiError(error.status === 429 ? 429 : 503, serverMessage("server.seb.availabilityUnverified"), {
           error_code: "CANVAS_AVAILABILITY_UNVERIFIED"
         });
       }
@@ -269,11 +270,11 @@ export class SebController {
   ): Promise<Record<string, unknown>> {
     const principal = verifiedLtiPrincipal(request);
     if (!principal || !requiresStudentSessionHandoff(principal)) {
-      return apiError(403, "Verified student Canvas launch required", { error_code: "LTI_STUDENT_REQUIRED" });
+      return apiError(403, serverMessage("server.seb.verifiedStudent"), { error_code: "LTI_STUDENT_REQUIRED" });
     }
     requireSebConfigGrantRequestIntegrity(request, this.config, principal);
     if (!this.canvasApi) {
-      return apiError(503, "Canvas session handoff is unavailable", { error_code: "CANVAS_SESSION_UNAVAILABLE" });
+      return apiError(503, serverMessage("server.seb.handoffUnavailable"), { error_code: "CANVAS_SESSION_UNAVAILABLE" });
     }
     try {
       // Do not expose or retain the returned URL. A successful response proves
@@ -292,11 +293,11 @@ export class SebController {
       };
     } catch (error) {
       if (error instanceof CanvasApiAuthorizationError || error instanceof CanvasApiPermissionError) {
-        return apiError(403, "Canvas connection must be completed again before using Safe Online Exam.", {
+        return apiError(403, serverMessage("server.seb.reconnect"), {
           error_code: "CANVAS_SESSION_AUTHORIZATION_REQUIRED"
         });
       }
-      return apiError(502, "Canvas could not verify the student session connection.", {
+      return apiError(502, serverMessage("server.seb.connectionUnverified"), {
         error_code: "CANVAS_SESSION_READINESS_FAILED"
       });
     }
@@ -306,11 +307,11 @@ export class SebController {
   async dismissStudentReadinessPrompt(@Req() request: Request): Promise<Record<string, unknown>> {
     const principal = verifiedLtiPrincipal(request);
     if (!principal || !requiresStudentSessionHandoff(principal)) {
-      return apiError(403, "Verified student Canvas launch required", { error_code: "LTI_STUDENT_REQUIRED" });
+      return apiError(403, serverMessage("server.seb.verifiedStudent"), { error_code: "LTI_STUDENT_REQUIRED" });
     }
     requireSebConfigGrantRequestIntegrity(request, this.config, principal);
     if (!this.canvasApi) {
-      return apiError(503, "Canvas session handoff is unavailable", { error_code: "CANVAS_SESSION_UNAVAILABLE" });
+      return apiError(503, serverMessage("server.seb.handoffUnavailable"), { error_code: "CANVAS_SESSION_UNAVAILABLE" });
     }
     // This is only a prompt preference. It is intentionally separate from the
     // readiness result and never grants durable device trust.
@@ -329,12 +330,12 @@ export class SebController {
     const record = await this.sessionHandoff?.getSessionStart(token, courseId, contentId);
     response.status(record ? 200 : 410).send(
       renderAppShell({
-        title: record ? "Opening your quiz" : "Reopen this quiz from Canvas",
+        title: record ? serverMessage("server.seb.openingQuiz") : serverMessage("server.seb.reopenQuiz"),
         view: "seb-session-start",
         initialData: {
           startPath: record ? sebCanvasSessionPath(courseId, contentId, token) : undefined,
           canvasOrigin: new URL(this.config.getCanvasDomain()).origin,
-          error: record ? undefined : "This launch link has expired or already been used."
+          error: record ? undefined : serverMessage("server.seb.expiredLink")
         }
       })
     );
@@ -359,14 +360,14 @@ export class SebController {
       typeof body.configKeyHash !== "string" ||
       !/^[a-f0-9]{64}$/u.test(body.configKeyHash)
     ) {
-      fail(403, "Open this quiz in Safe Exam Browser using a fresh launch from Canvas.");
+      fail(403, serverMessage("server.seb.freshLaunch"));
       return;
     }
     if (
       !consumePublicBudget(request, "seb-session-start", 1_200) ||
       !(await this.distributedAdmission.consumeRequestIp(request, "seb-session-start-ip", 2_400))
     ) {
-      fail(429, "Too many launch requests. Wait a moment, then reopen the quiz from Canvas.");
+      fail(429, serverMessage("server.seb.launchRateLimit"));
       return;
     }
     const record = await this.sessionHandoff?.consumeSessionStart(
@@ -377,7 +378,7 @@ export class SebController {
       new URL(sebCanvasSessionPath(courseId, contentId, token), base).toString()
     );
     if (!record || !this.sessionHandoff || !this.canvasApi) {
-      fail(403, "This launch could not be verified or has already been used.");
+      fail(403, serverMessage("server.seb.invalidLaunch"));
       return;
     }
     diagnostics.bind({
@@ -391,7 +392,7 @@ export class SebController {
     try {
       const target = await this.resolveCurrentConfiguredTarget(courseId, contentId);
       if (!target || !sameSebConfigSettingsFingerprint(record.settingsFingerprint, target.settingsFingerprint)) {
-        fail(409, "The quiz settings changed.");
+        fail(409, serverMessage("server.seb.settingsChanged"));
         return;
       }
       const admission = await this.contentCoordinator.authorizeLearnerLaunch(
@@ -416,7 +417,7 @@ export class SebController {
           false
         ))
       ) {
-        fail(409, "The quiz settings changed.");
+        fail(409, serverMessage("server.seb.settingsChanged"));
         return;
       }
       // Canvas accepts this URL for only seconds. Mint it after native SEB
@@ -433,7 +434,7 @@ export class SebController {
         error instanceof CanvasApiPermissionError;
       fail(
         denied ? 403 : 503,
-        denied ? "Canvas is no longer making this quiz available to your account." : "Canvas could not open this quiz."
+        denied ? serverMessage("server.seb.quizUnavailable") : serverMessage("server.seb.cannotOpenQuiz")
       );
     }
   }
@@ -454,12 +455,12 @@ export class SebController {
       !consumePublicBudget(request, "seb-config-download", 1_200) ||
       !(await this.distributedAdmission.consumeRequestIp(request, "seb-config-download-ip", 2_400))
     ) {
-      response.status(429).setHeader("retry-after", "60").send("Too many configuration requests");
+      response.status(429).setHeader("retry-after", "60").send(serverMessage("server.seb.configRateLimit"));
       return;
     }
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (!canonicalContentId) {
-      response.status(403).setHeader("cache-control", "no-store").send("Invalid or expired configuration grant");
+      response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
       return;
     }
     const consumedGrant = await this.configGrants.consumeGrant(grant, courseId, canonicalContentId);
@@ -472,7 +473,7 @@ export class SebController {
         subjectKey: diagnostics.subject(consumedGrant.canvasUserId)
       });
     if (!consumedGrant) {
-      response.status(403).setHeader("cache-control", "no-store").send("Invalid or expired configuration grant");
+      response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
       return;
     }
     if (consumedGrant.launchAdmissionRequired && consumedGrant.launchAdmission === null) {
@@ -485,7 +486,7 @@ export class SebController {
       response
         .status(403)
         .setHeader("cache-control", "no-store")
-        .send("Canvas learner availability expired. Return to Canvas and reopen the assessment.");
+        .send(serverMessage("server.seb.availabilityExpired"));
       return;
     }
     try {
@@ -500,7 +501,7 @@ export class SebController {
             reason: "settings_fingerprint"
           })
         );
-        response.status(403).setHeader("cache-control", "no-store").send("Invalid or expired configuration grant");
+        response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
         return;
       }
       const generated = await this.generateConfigForGrant(
@@ -520,7 +521,7 @@ export class SebController {
         !consumedGrant.launchAdmission
       );
       if (!current) {
-        response.status(403).setHeader("cache-control", "no-store").send("Invalid or expired configuration grant");
+        response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
         return;
       }
       // Certificate validity may change while a configuration is in the short
@@ -548,21 +549,21 @@ export class SebController {
         response
           .status(403)
           .setHeader("cache-control", "no-store")
-          .send("Canvas connection is no longer available. Reopen Safe Online Exam from Canvas to continue.");
+          .send(serverMessage("server.seb.connectionUnavailable"));
         return;
       }
       if (error instanceof CanvasApiRequestError) {
         response
           .status(error.status === 429 ? 429 : 503)
           .setHeader("cache-control", "no-store")
-          .send("Canvas session creation is temporarily unavailable. Return to Canvas and try again.");
+          .send(serverMessage("server.seb.sessionUnavailable"));
         return;
       }
       response
         .status(400)
         .setHeader("cache-control", "no-store")
         .send(
-          "Unable to generate this Safe Online Exam configuration. Ask the instructor to verify the quiz settings."
+          serverMessage("server.seb.configGenerationFailed")
         );
     }
   }
@@ -590,7 +591,7 @@ export class SebController {
   downloadConfigEncryptionCertificatePem(@Res() response: Response): void {
     const certificate = this.sebConfig.getEncryptionCertificate();
     if (!certificate) {
-      response.status(404).send("Safe Online Exam configuration encryption certificate is not configured");
+      response.status(404).send(serverMessage("server.seb.certificateMissing"));
       return;
     }
     response
@@ -605,7 +606,7 @@ export class SebController {
   downloadConfigEncryptionCertificateDer(@Res() response: Response): void {
     const certificate = this.sebConfig.getEncryptionCertificate();
     if (!certificate) {
-      response.status(404).send("Safe Online Exam configuration encryption certificate is not configured");
+      response.status(404).send(serverMessage("server.seb.certificateMissing"));
       return;
     }
     response
@@ -622,7 +623,7 @@ export class SebController {
       !consumePublicBudget(request, "seb-setup-check-config", 1_200) ||
       !(await this.distributedAdmission.consumeRequestIp(request, "seb-setup-check-config-ip", 2_400))
     ) {
-      response.status(429).setHeader("retry-after", "60").send("Too many setup-check configuration requests");
+      response.status(429).setHeader("retry-after", "60").send(serverMessage("server.seb.setupRateLimit"));
       return;
     }
     try {
@@ -642,7 +643,7 @@ export class SebController {
         .send(generated);
     } catch {
       this.setupCheckConfigCache = undefined;
-      response.status(400).send("Unable to generate the Safe Online Exam setup check configuration.");
+      response.status(400).send(serverMessage("server.seb.setupGenerationFailed"));
     }
   }
 
@@ -651,7 +652,7 @@ export class SebController {
     const quitUrl = absoluteUrl(request, "/seb/check/quit", this.config.getApplicationBaseUrl());
     response.send(
       renderAppShell({
-        title: "Safe Online Exam Setup Check",
+        title: serverMessage("server.seb.setupCheckTitle"),
         view: "seb-check",
         initialData: {
           proofUrl: "/api/seb/check-proof",
@@ -678,7 +679,7 @@ export class SebController {
     if (!validUrl || !validProof) {
       return apiError(
         403,
-        "This Safe Online Exam setup check configuration could not be verified. Reopen the setup check from Canvas using the Safe Online Exam button.",
+        serverMessage("server.seb.invalidSetupProof"),
         { error_code: "INVALID_SEB_SETUP_CHECK_PROOF" }
       );
     }
@@ -699,7 +700,7 @@ export class SebController {
       .setHeader("x-seb-exit", "setup-check")
       .send(
         renderAppShell({
-          title: "Safe Exam Browser Closing",
+          title: serverMessage("server.seb.closingTitle"),
           view: "seb-quit",
           initialData: { quitUrl, legacyQuitUrl: quitUrl, courseId: "setup", quizId: "check" }
         })
@@ -716,7 +717,7 @@ export class SebController {
     const principal = verifiedLtiPrincipal(request);
     const canonicalContentId = canonicalSebConfigContentId(quizId);
     if (!principal || principal.courseId !== courseId || !canonicalContentId || !isSafeConfigNavigation(request)) {
-      response.status(403).setHeader("cache-control", "no-store").send("Launch this assessment from Canvas.");
+      response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.launchFromCanvas"));
       return;
     }
     await this.renderConfigGrantPage(request, response, principal, courseId, canonicalContentId);
@@ -742,7 +743,7 @@ export class SebController {
     setPrivateNoStoreResponseHeaders(response);
     response.send(
       renderAppShell({
-        title: "Opening Safe Exam Browser",
+        title: serverMessage("server.seb.openingTitle"),
         view: "seb-launching-handoff",
         initialData: handoff || { browserReturnUrl }
       })
@@ -774,8 +775,8 @@ export class SebController {
         .status(403)
         .send(
           renderFallbackHtml(
-            "Canvas Launch Required",
-            "<h1>Reopen this quiz from Canvas</h1><p>Return to your Canvas course and select the quiz to start a new launch.</p>"
+            serverMessage("server.page.reopenTitle"),
+            serverMessage("server.page.reopenHtml")
           )
         );
       return;
@@ -801,22 +802,22 @@ export class SebController {
   ): Promise<void> {
     const principal = verifiedLtiPrincipal(request);
     if (!principal || !isSafeConfigNavigation(request)) {
-      response.status(403).setHeader("cache-control", "no-store").send("Launch this assessment from Canvas.");
+      response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.launchFromCanvas"));
       return;
     }
     const normalizedQuizId = normalizedPublicSebContentId(quizId);
     if (!normalizedQuizId || parseNewQuizContentId(normalizedQuizId)) {
-      response.status(404).setHeader("cache-control", "no-store").send("Assessment not found");
+      response.status(404).setHeader("cache-control", "no-store").send(serverMessage("server.quiz.assessmentMissing"));
       return;
     }
     const quiz = await this.assessments.getQuiz(normalizedQuizId);
     if (!quiz?.courseId || quiz.courseId !== principal.courseId) {
-      response.status(404).setHeader("cache-control", "no-store").send("Assessment not found");
+      response.status(404).setHeader("cache-control", "no-store").send(serverMessage("server.quiz.assessmentMissing"));
       return;
     }
     const canonicalContentId = canonicalSebConfigContentId(normalizedQuizId);
     if (!canonicalContentId) {
-      response.status(404).setHeader("cache-control", "no-store").send("Assessment not found");
+      response.status(404).setHeader("cache-control", "no-store").send(serverMessage("server.quiz.assessmentMissing"));
       return;
     }
     await this.renderConfigGrantPage(request, response, principal, quiz.courseId, canonicalContentId);
@@ -831,13 +832,13 @@ export class SebController {
     const principal = verifiedLtiPrincipal(request);
     const normalizedContentId = normalizedPublicSebContentId(quizId);
     if (!principal || principal.courseId !== courseId || !normalizedContentId) {
-      return apiError(403, "Verified Canvas launch required");
+      return apiError(403, serverMessage("server.seb.verifiedLaunch"));
     }
     if (
       !consumePublicBudget(request, "seb-tools", 1_200) ||
       !(await this.distributedAdmission.consumeRequestIp(request, "seb-tools-ip", 2_400))
     ) {
-      return apiError(429, "Too many Safe Online Exam tool requests", { error_code: "RATE_LIMITED" });
+      return apiError(429, serverMessage("server.seb.toolRateLimit"), { error_code: "RATE_LIMITED" });
     }
     const setting = await this.resolveSebSetting(courseId, normalizedContentId);
     if (!setting?.sebRequired || !setting.enabled || !this.effectiveQuitPassword(setting)) {
@@ -874,7 +875,7 @@ export class SebController {
         !consumePublicBudget(request, "seb-requirement", 12_000) ||
         !(await this.distributedAdmission.consumeRequestIp(request, "seb-requirement-ip", 24_000))
       ) {
-        return apiError(429, "Too many Safe Online Exam requirement checks", { error_code: "RATE_LIMITED" });
+        return apiError(429, serverMessage("server.seb.requirementRateLimit"), { error_code: "RATE_LIMITED" });
       }
       const sebRequired = await this.isSebRequirementConfigured(courseId, canonicalContentId);
       return {
@@ -896,13 +897,13 @@ export class SebController {
     setSensitiveSebResponseHeaders(response);
     const normalizedContentId = normalizedPublicSebContentId(quizId);
     if (!normalizedContentId) {
-      return apiError(404, "No Safe Online Exam setting found for this quiz");
+      return apiError(404, serverMessage("server.quiz.settingMissing"));
     }
     if (
       !consumePublicBudget(request, "seb-proof", 1_200) ||
       !(await this.distributedAdmission.consumeRequestIp(request, "seb-proof-ip", 2_400))
     ) {
-      return apiError(429, "Too many Safe Online Exam proof requests", { error_code: "RATE_LIMITED" });
+      return apiError(429, serverMessage("server.seb.proofRateLimit"), { error_code: "RATE_LIMITED" });
     }
     return this.createAccessProofForCurrentCourseState(request, courseId, normalizedContentId, body);
   }
@@ -918,13 +919,13 @@ export class SebController {
     setSensitiveSebResponseHeaders(response);
     const normalizedContentId = normalizedPublicSebContentId(quizId);
     if (!normalizedContentId || !proofToken || !/^[A-Za-z0-9_-]{43}$/u.test(proofToken) || !request) {
-      return apiError(403, "Invalid or expired Safe Online Exam access proof");
+      return apiError(403, serverMessage("server.seb.invalidAccessProof"));
     }
     if (
       !consumePublicBudget(request, "seb-access-code", 1_200) ||
       !(await this.distributedAdmission.consumeRequestIp(request, "seb-access-code-ip", 2_400))
     ) {
-      return apiError(429, "Too many Safe Online Exam access-code requests", { error_code: "RATE_LIMITED" });
+      return apiError(429, serverMessage("server.seb.codeRateLimit"), { error_code: "RATE_LIMITED" });
     }
     return this.releaseAccessCodeForCurrentCourseState(courseId, normalizedContentId, proofToken);
   }
@@ -937,7 +938,7 @@ export class SebController {
   @Get("/seb/tool/youtube/:videoId")
   youtubeTool(@Param("videoId") videoId: string, @Res() response: Response): void {
     if (!/^[A-Za-z0-9_-]{11}$/u.test(videoId)) {
-      response.status(404).send("Video not found");
+      response.status(404).send(serverMessage("server.seb.videoMissing"));
       return;
     }
     const appBaseUrl = this.applicationBaseUrl();
@@ -959,7 +960,7 @@ export class SebController {
 
   @Get("/api/seb/access-code/:courseId/:quizId")
   accessCodeGet(): Record<string, unknown> {
-    return apiError(405, "Use POST to redeem a Safe Online Exam access proof");
+    return apiError(405, serverMessage("server.seb.proofPostRequired"));
   }
 
   @Get("/seb/exit/session/:courseId/:quizId/:grant")
@@ -977,8 +978,8 @@ export class SebController {
         .setHeader("cache-control", "no-store")
         .send(
           renderFallbackHtml(
-            "Exit Link Unavailable",
-            "<h1>Exit link unavailable</h1><p>Return to the submitted assessment results page, or ask your proctor for help.</p>"
+            serverMessage("server.page.exitUnavailableTitle"),
+            serverMessage("server.page.exitUnavailableHtml")
           )
         );
       return;
@@ -994,7 +995,7 @@ export class SebController {
       .setHeader("referrer-policy", "no-referrer")
       .send(
         renderAppShell({
-          title: "Quiz Completed",
+          title: serverMessage("server.seb.completedTitle"),
           view: "seb-exit",
           initialData: {
             courseId,
@@ -1020,7 +1021,7 @@ export class SebController {
     const exitPageUrl = absoluteUrl(request, `/seb/exit/${courseId}/${quizId}`, this.config.getApplicationBaseUrl());
     response.send(
       renderAppShell({
-        title: "Quiz Completed",
+        title: serverMessage("server.seb.completedTitle"),
         view: "seb-exit",
         initialData: {
           courseId,
@@ -1043,8 +1044,8 @@ export class SebController {
       .setHeader("cache-control", "no-store")
       .send(
         renderFallbackHtml(
-          "Use Safe Online Exam to Quit",
-          "<h1>Automatic quit is unavailable</h1><p>Use Safe Exam Browser's native Quit command and the proctor-provided quit password.</p>"
+          serverMessage("server.page.quitManualTitle"),
+          serverMessage("server.page.quitManualHtml")
         )
       );
   }
@@ -1061,7 +1062,7 @@ export class SebController {
       response
         .status(403)
         .setHeader("cache-control", "no-store")
-        .send(renderFallbackHtml("Exit Link Unavailable", "<h1>Exit link unavailable</h1>"));
+        .send(renderFallbackHtml(serverMessage("server.page.exitUnavailableShortTitle"), serverMessage("server.page.exitUnavailableShortHtml")));
       return;
     }
     diagnostics.record("exit.quit_requested", { outcome: "observed" });
@@ -1093,7 +1094,7 @@ export class SebController {
       response
         .status(403)
         .setHeader("cache-control", "no-store")
-        .send(renderFallbackHtml("Exit Link Unavailable", "<h1>Exit link unavailable</h1>"));
+        .send(renderFallbackHtml(serverMessage("server.page.exitUnavailableShortTitle"), serverMessage("server.page.exitUnavailableShortHtml")));
       return;
     }
     const quitUrl = absoluteUrl(request, request.path, this.config.getApplicationBaseUrl());
@@ -1103,7 +1104,7 @@ export class SebController {
       .setHeader("x-seb-exit", "submitted")
       .send(
         renderAppShell({
-          title: "Safe Exam Browser Closing",
+          title: serverMessage("server.seb.closingTitle"),
           view: "seb-quit",
           initialData: { courseId, quizId: contentId, quitUrl, legacyQuitUrl: quitUrl }
         })
@@ -1152,14 +1153,14 @@ export class SebController {
         }
         response
           .status(400)
-          .send(renderFallbackHtml("Invalid LTI Launch", "<h1>Invalid LTI Launch</h1><p>Invalid launch envelope.</p>"));
+          .send(renderFallbackHtml(serverMessage("server.page.invalidEnvelopeTitle"), serverMessage("server.page.invalidEnvelopeHtml")));
         return;
       }
       if (
         !consumePublicBudget(request, "lti-token-validation", 1_200) ||
         !(await this.distributedAdmission.consumeLtiValidationIp(request))
       ) {
-        response.status(429).setHeader("retry-after", "60").send("Too many LTI launch attempts");
+        response.status(429).setHeader("retry-after", "60").send(serverMessage("server.lti.launchRateLimit"));
         return;
       }
       try {
@@ -1169,7 +1170,7 @@ export class SebController {
           throw new Error("LTI launch browser binding does not match the initiating login");
         }
         if (!(await this.distributedAdmission.consumeLtiStateValidationAttempt(state))) {
-          response.status(429).setHeader("retry-after", "60").send("Too many LTI launch attempts");
+          response.status(429).setHeader("retry-after", "60").send(serverMessage("server.lti.launchRateLimit"));
           return;
         }
         const launchData = await this.ltiService.validateToken(idToken, consumed.nonce);
@@ -1198,8 +1199,8 @@ export class SebController {
           .status(400)
           .send(
             renderFallbackHtml(
-              "Invalid LTI Launch",
-              "<h1>Invalid LTI Launch</h1><p>Please launch this assessment from Canvas.</p>"
+              serverMessage("server.page.invalidAssessmentLaunchTitle"),
+              serverMessage("server.page.invalidAssessmentLaunchHtml")
             )
           );
         return;
@@ -1212,8 +1213,8 @@ export class SebController {
         .status(403)
         .send(
           renderFallbackHtml(
-            "Canvas Launch Required",
-            "<h1>Canvas Launch Required</h1><p>Please open this assessment from Canvas before using Safe Online Exam.</p>"
+            serverMessage("server.page.assessmentLaunchRequiredTitle"),
+            serverMessage("server.page.assessmentLaunchRequiredHtml")
           )
         );
       return;
@@ -1221,12 +1222,12 @@ export class SebController {
 
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (!canonicalContentId) {
-      response.status(404).send(renderFallbackHtml("Launch Content Not Found", "<h1>Launch content not found</h1>"));
+      response.status(404).send(renderFallbackHtml(serverMessage("server.page.contentMissingTitle"), serverMessage("server.page.contentMissingHtml")));
       return;
     }
     const resolved = await this.resolveContentForLaunch(canonicalContentId);
     if (!resolved) {
-      response.status(404).send(renderFallbackHtml("Launch Content Not Found", "<h1>Launch content not found</h1>"));
+      response.status(404).send(renderFallbackHtml(serverMessage("server.page.contentMissingTitle"), serverMessage("server.page.contentMissingHtml")));
       return;
     }
     const principal = verifiedLtiPrincipal(request);
@@ -1235,8 +1236,8 @@ export class SebController {
         .status(403)
         .send(
           renderFallbackHtml(
-            "Forbidden",
-            "<h1>Forbidden</h1><p>This assessment is not in the launched Canvas course.</p>"
+            serverMessage("server.page.forbiddenAssessmentTitle"),
+            serverMessage("server.page.forbiddenAssessmentHtml")
           )
         );
       return;
@@ -1253,7 +1254,7 @@ export class SebController {
     }
     const resolvedCanonicalContentId = canonicalSebConfigContentId(resolved.content.id);
     if (!resolvedCanonicalContentId) {
-      response.status(404).send(renderFallbackHtml("Launch Content Not Found", "<h1>Launch content not found</h1>"));
+      response.status(404).send(renderFallbackHtml(serverMessage("server.page.contentMissingTitle"), serverMessage("server.page.contentMissingHtml")));
       return;
     }
     if (directLaunch) {
@@ -1263,7 +1264,7 @@ export class SebController {
           response
             .status(409)
             .setHeader("cache-control", "no-store")
-            .send("Safe Online Exam is not fully configured for this assessment");
+            .send(serverMessage("server.seb.notConfiguredShort"));
           return;
         }
         const launchAdmission = await this.contentCoordinator.authorizeLaunch(principal, target);
@@ -1286,7 +1287,7 @@ export class SebController {
           response
             .status(409)
             .setHeader("cache-control", "no-store")
-            .send("Safe Online Exam configuration changed while this launch was being prepared");
+            .send(serverMessage("server.seb.configChangedShort"));
           return;
         }
         request.session!.completedSebLaunch = {
@@ -1299,7 +1300,7 @@ export class SebController {
         setPrivateNoStoreResponseHeaders(response);
         response.send(
           renderAppShell({
-            title: "Opening Safe Exam Browser",
+            title: serverMessage("server.seb.openingTitle"),
             view: "seb-launching",
             initialData: {
               sebLaunchUrl: sebSchemeUrl(request, configPath, this.config.getApplicationBaseUrl()),
@@ -1312,7 +1313,7 @@ export class SebController {
         return;
       } catch (error) {
         if (error instanceof SebConfigGrantRateLimitError) {
-          response.status(429).setHeader("retry-after", "60").send("Too many configuration requests");
+          response.status(429).setHeader("retry-after", "60").send(serverMessage("server.seb.configRateLimit"));
           return;
         }
         if (error instanceof AssessmentNotAvailableError) {
@@ -1322,8 +1323,8 @@ export class SebController {
             .setHeader("cache-control", "no-store")
             .send(
               renderFallbackHtml(
-                "Assessment Not Available",
-                "<h1>Canvas is not currently making this assessment available to your account.</h1><p>If it was just published, refresh Canvas and try again in a few seconds. Otherwise, ask your instructor to check publication, availability dates, and differentiated assignments.</p>"
+                serverMessage("server.page.assessmentUnavailableTitle"),
+                serverMessage("server.page.assessmentUnavailableHtml")
               )
             );
           return;
@@ -1335,8 +1336,8 @@ export class SebController {
             .setHeader("cache-control", "no-store")
             .send(
               renderFallbackHtml(
-                "Reconnect Canvas",
-                "<h1>Canvas connection is required.</h1><p>Return to Canvas, reconnect Safe Online Exam, and launch this assessment again.</p>"
+                serverMessage("server.page.reconnectTitle"),
+                serverMessage("server.page.reconnectHtml")
               )
             );
           return;
@@ -1348,8 +1349,8 @@ export class SebController {
             .setHeader("cache-control", "no-store")
             .send(
               renderFallbackHtml(
-                "Canvas Availability Unverified",
-                "<h1>Canvas availability could not be verified.</h1><p>Wait a moment, return to Canvas, and try again.</p>"
+                serverMessage("server.page.availabilityTitle"),
+                serverMessage("server.page.availabilityHtml")
               )
             );
           return;
@@ -1360,7 +1361,7 @@ export class SebController {
     const readinessRecommended = await this.studentReadinessRecommended(principal);
     response.send(
       renderAppShell({
-        title: "Safe Exam Browser Required",
+        title: serverMessage("server.seb.requiredTitle"),
         view: "seb-download",
         initialData: {
           content: resolved.content,
@@ -1419,7 +1420,7 @@ export class SebController {
     setPrivateNoStoreResponseHeaders(response);
     response.send(
       renderAppShell({
-        title: "Safe Exam Browser Required",
+        title: serverMessage("server.seb.requiredTitle"),
         view: "seb-download",
         initialData: {
           courseId,
@@ -1461,7 +1462,7 @@ export class SebController {
       (setting.startPassword && !setting.configKeySalt) ||
       !canonicalContentId
     ) {
-      return apiError(404, "No Safe Online Exam setting found for this quiz");
+      return apiError(404, serverMessage("server.quiz.settingMissing"));
     }
     const expectedConfigKey = await this.currentConfigKey(courseId, normalizedContentId, setting);
     const validBodyUrl = !!body?.url && isExpectedQuizUrl(this.config, body.url, courseId, normalizedContentId);
@@ -1517,7 +1518,7 @@ export class SebController {
       );
       return apiError(
         403,
-        "This Safe Online Exam configuration could not be verified. It may be stale, incorrect, or modified. Download a fresh configuration from Canvas and reopen the quiz.",
+        serverMessage("server.seb.invalidConfigProof"),
         { error_code: "INVALID_SEB_CONFIG_PROOF" }
       );
     }
@@ -1531,12 +1532,12 @@ export class SebController {
         contentId: normalizedContentId
       });
     if (handoffContext?.launchAdmissionRequired && !learnerAdmission) {
-      return apiError(403, "Canvas learner availability expired. Return to Canvas and reopen the assessment.", {
+      return apiError(403, serverMessage("server.seb.availabilityExpired"), {
         error_code: "CANVAS_LAUNCH_ADMISSION_EXPIRED"
       });
     }
     if (!learnerAdmission && !(await this.assessments.isAssessmentAvailableForLearner(courseId, canonicalContentId))) {
-      return apiError(409, "Canvas availability for this assessment is no longer verified.", {
+      return apiError(409, serverMessage("server.seb.availabilityNoLongerVerified"), {
         error_code: "ASSESSMENT_NOT_AVAILABLE"
       });
     }
@@ -1555,7 +1556,7 @@ export class SebController {
         !learnerAdmission
       ))
     ) {
-      return apiError(409, "Safe Online Exam settings changed while this proof was being prepared.", {
+      return apiError(409, serverMessage("server.seb.proofSettingsChanged"), {
         error_code: "SEB_CONFIGURATION_UNAVAILABLE"
       });
     }
@@ -1590,13 +1591,13 @@ export class SebController {
       (setting.startPassword && !setting.configKeySalt) ||
       !canonicalContentId
     ) {
-      return apiError(404, "No Safe Online Exam setting found for this quiz");
+      return apiError(404, serverMessage("server.quiz.settingMissing"));
     }
     if (!setting.sebRequired || !setting.enabled) {
-      return { success: false, message: "Safe Online Exam is not required for this quiz" };
+      return { success: false, message: serverMessage("server.seb.notRequired") };
     }
     if (!setting.accessCode) {
-      return { success: false, message: "No access code configured for this quiz" };
+      return { success: false, message: serverMessage("server.seb.codeMissing") };
     }
     const proof = await this.proofService.consumeProofContext(
       proofToken,
@@ -1605,7 +1606,7 @@ export class SebController {
       target.settingsFingerprint
     );
     if (!proof) {
-      return apiError(403, "Invalid or expired Safe Online Exam access proof");
+      return apiError(403, serverMessage("server.seb.invalidAccessProof"));
     }
     if (proof.launchAdmission)
       diagnostics.bind({
@@ -1624,7 +1625,7 @@ export class SebController {
         !proof.launchAdmission
       ))
     ) {
-      return apiError(409, "Safe Online Exam settings changed before the access code could be released.", {
+      return apiError(409, serverMessage("server.seb.releaseSettingsChanged"), {
         error_code: "SEB_CONFIGURATION_UNAVAILABLE"
       });
     }

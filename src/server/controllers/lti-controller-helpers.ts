@@ -1,3 +1,4 @@
+import { serverMessage } from "../http/server-i18n.js";
 import type { Request } from "express";
 import type { ContentItem, LtiLaunchData, Quiz } from "../../shared/models.js";
 import { escapeHtml, renderFallbackHtml } from "../http/app-shell.js";
@@ -8,49 +9,49 @@ export function describeLtiLaunchFailure(error: unknown): { logMessage: string; 
   if (/RS256 requires key modulusLength to be 2048 bits or larger/i.test(message)) {
     return {
       logMessage: "platform signing key modulus is below 2048 bits",
-      title: "Canvas Signing-Key Error",
-      html: "<h1>Canvas Signing-Key Error</h1><p>Canvas signed this launch with an RSA key smaller than 2048 bits, so the tool rejected it.</p><p>A Canvas administrator must rotate the platform LTI signing keys, restart Canvas's web service, and reopen the tool to issue a fresh launch. Do not lower the tool's signature-verification requirements.</p>"
+      title: serverMessage("server.lti.signingKeyTitle"),
+      html: serverMessage("server.lti.signingKeyHtml")
     };
   }
   if (/LTI launch browser binding does not match the initiating login/i.test(message)) {
     return {
       logMessage: "browser transaction cookie was absent or did not match",
-      title: "Canvas Launch Cookie Blocked",
-      html: "<h1>Canvas Launch Cookie Blocked</h1><p>The browser did not return the short-lived security cookie created when Canvas opened this tool.</p><p>Close other launch or authorization windows, return to your Canvas course, and open the tool again in the same browser. If it still fails, open Canvas in a full browser window and allow cookies for Canvas and this tool.</p>"
+      title: serverMessage("server.lti.cookieTitle"),
+      html: serverMessage("server.lti.cookieHtml")
     };
   }
   if (/Validated root-account launch is missing signed numeric account identifiers/i.test(message)) {
     return {
       logMessage: "root-account launch is missing signed numeric account identifiers",
-      title: "Canvas Administrator Launch Configuration Error",
-      html: "<h1>Canvas Administrator Launch Configuration Error</h1><p>Canvas did not provide the signed account identifiers required by the administrator dashboard.</p><p>Refresh the LTI Developer Key from this service's current <code>/lti/config</code>, confirm the app is installed at the root account, and reopen the tool.</p>"
+      title: serverMessage("server.lti.adminConfigTitle"),
+      html: serverMessage("server.lti.adminConfigHtml")
     };
   }
   if (/Validated root-account launch does not identify a Canvas root-account administrator/i.test(message)) {
     return {
       logMessage: "root-account administrator flag is absent or false",
-      title: "Canvas Root Administrator Required",
-      html: "<h1>Canvas Root Administrator Required</h1><p>This launch was not signed by Canvas as a root-account administrator.</p><p>Sign in directly as an administrator assigned at the root account. Do not launch while masquerading as another user or from a subaccount administrator account.</p>"
+      title: serverMessage("server.lti.rootAdminTitle"),
+      html: serverMessage("server.lti.rootAdminHtml")
     };
   }
   if (/Validated root-account launch is missing a signed Canvas administrator role/i.test(message)) {
     return {
       logMessage: "root-account launch is missing a signed administrator role",
-      title: "Canvas Administrator Role Required",
-      html: "<h1>Canvas Administrator Role Required</h1><p>Canvas marked this user as a root-account administrator but did not include a standard signed administrator role in the LTI launch.</p><p>Confirm the user is assigned an administrator role in the root account and reopen the tool.</p>"
+      title: serverMessage("server.lti.adminRoleTitle"),
+      html: serverMessage("server.lti.adminRoleHtml")
     };
   }
   if (/Validated course launch is missing required course context/i.test(message)) {
     return {
       logMessage: "launch placement is missing course or administrator context",
-      title: "Canvas LTI Placement Configuration Error",
-      html: "<h1>Canvas LTI Placement Configuration Error</h1><p>The launch did not include the context fields required for its Canvas placement.</p><p>Refresh the LTI Developer Key from this service's current <code>/lti/config</code>, then reinstall or refresh the root-account app registration.</p>"
+      title: serverMessage("server.lti.placementTitle"),
+      html: serverMessage("server.lti.placementHtml")
     };
   }
   return {
     logMessage: "token verification failed",
-    title: "Invalid LTI Launch",
-    html: "<h1>Invalid LTI Launch</h1><p>The signed Canvas launch could not be verified. Reopen the tool from Canvas.</p><p>If this continues, ask a Canvas administrator to check the tool registration, deployment ID, issuer, and platform signing keys.</p>"
+    title: serverMessage("server.lti.invalidLaunchTitle"),
+    html: serverMessage("server.lti.invalidLaunchHtml")
   };
 }
 
@@ -181,7 +182,7 @@ export function contentView(item: ContentItem): Record<string, unknown> {
 
 export function renderCanvasContentError(courseId: string, error: { status: number }): string {
   return renderFallbackHtml(
-    "Canvas Content Unavailable",
-    `<h1>Canvas Content Unavailable</h1><p>Canvas could not load course content for course <strong>${escapeHtml(courseId)}</strong>.</p><p>Canvas returned status ${error.status}. Verify the Developer Key scopes and try again.</p>`
+    serverMessage("server.lti.contentUnavailableTitle"),
+    serverMessage("server.lti.contentUnavailableHtml", { courseId: escapeHtml(courseId), status: error.status })
   );
 }
