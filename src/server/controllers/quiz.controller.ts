@@ -16,6 +16,7 @@ import {
 } from "../../shared/models.js";
 import { AppConfig } from "../config/app-config.js";
 import { apiError } from "../http/api-error.js";
+import { serverMessage } from "../http/server-i18n.js";
 import { toCourseDefaultsView, toSebSettingView } from "../http/seb-response.js";
 import { AssessmentAuthorizationService } from "../services/assessment-authorization.service.js";
 import { AssessmentService } from "../services/assessment.service.js";
@@ -79,7 +80,7 @@ export class QuizController {
         recordsById.get(value.id)?.seb.required === true || (!recordsById.has(value.id) && value.configured === true);
       return {
         success: true,
-        message: "Quiz data refreshed successfully",
+        message: serverMessage("server.quiz.refreshed"),
         quizCount: quizzes.length,
         quizzes: quizzes.map((quiz) => ({ id: quiz.id, title: quiz.title, canvasQuizId: quiz.canvasQuizId })),
         assessmentCount: assessmentViews.length,
@@ -176,7 +177,7 @@ export class QuizController {
     const principal = this.authorization.requireInstructorForCourse(request, courseId, true);
     const targetCourseIds = copyTargetCourseIds(body);
     if (targetCourseIds.includes(courseId)) {
-      return apiError(400, "Choose a different course to copy this exam tool.", {
+      return apiError(400, serverMessage("server.quiz.copyDifferentCourse"), {
         error_code: "COURSE_TOOL_COPY_SOURCE_SELECTED"
       });
     }
@@ -199,7 +200,7 @@ export class QuizController {
       const availableById = new Map(availableCourses.map((course) => [course.id, course]));
       const targetCourses = targetCourseIds.map((id) => availableById.get(id)).filter(isDefined);
       if (targetCourses.length !== targetCourseIds.length) {
-        return apiError(403, "One or more selected courses are no longer available to you as an instructor.", {
+        return apiError(403, serverMessage("server.quiz.copyTargetDenied"), {
           error_code: "COURSE_TOOL_COPY_TARGET_DENIED"
         });
       }
@@ -327,22 +328,22 @@ export class QuizController {
     const principal = this.authorization.requireInstructor(request, true);
     const sessionUser = principal.canvasUserId;
     if (userId && userId !== sessionUser) {
-      return apiError(403, "User mismatch");
+      return apiError(403, serverMessage("server.quiz.userMismatch"));
     }
     if (Object.hasOwn(body, "externalTools")) {
-      return apiError(400, "Exam tool definitions are managed in Course settings", {
+      return apiError(400, serverMessage("server.quiz.toolsManagedInCourse"), {
         error_code: "QUIZ_TOOL_DEFINITIONS_NOT_ALLOWED"
       });
     }
     assertSafePolicyInput(body as unknown as Record<string, unknown>);
     const contentId = body.contentId || body.quizId;
     if (!contentId) {
-      return apiError(400, "quizId or contentId is required");
+      return apiError(400, serverMessage("server.quiz.idRequired"));
     }
     const parsed = parseNewQuizContentId(contentId);
     const courseId = principal.courseId;
     if ((body.courseId && body.courseId !== courseId) || (parsed && parsed.courseId !== courseId)) {
-      return apiError(403, "Course mismatch");
+      return apiError(403, serverMessage("server.quiz.courseMismatch"));
     }
     await this.authorization.requireInstructorForAssessment(request, courseId, contentId, true);
     const urlRules = Array.isArray(body.urlRules)
@@ -399,7 +400,7 @@ export class QuizController {
         courseId
       );
       if (!saved) {
-        return apiError(404, "Assessment not found");
+        return apiError(404, serverMessage("server.quiz.assessmentMissing"));
       }
       return {
         success: true,
@@ -407,7 +408,7 @@ export class QuizController {
       };
     }
     if (!body.quizId) {
-      return apiError(404, "Assessment not found");
+      return apiError(404, serverMessage("server.quiz.assessmentMissing"));
     }
     const quizId = body.quizId;
     const saved = await this.assessments.withAssessmentLock(
@@ -462,7 +463,7 @@ export class QuizController {
       courseId
     );
     if (!saved) {
-      return apiError(404, "Assessment not found");
+      return apiError(404, serverMessage("server.quiz.assessmentMissing"));
     }
     return {
       success: true,
@@ -519,8 +520,8 @@ export class QuizController {
         return {
           success: true,
           message: readiness?.globallyReady
-            ? "Safe Online Exam enabled and ready."
-            : "Safe Online Exam configured. Publish and check availability in Canvas before students begin.",
+            ? serverMessage("server.quiz.enabledReady")
+            : serverMessage("server.quiz.enabledNotReady"),
           readiness,
           setting: toSebSettingView(setting, this.config.value.seb.defaultQuitPassword)
         };
@@ -530,8 +531,8 @@ export class QuizController {
       return {
         success: true,
         message: readiness?.globallyReady
-          ? "Safe Online Exam enabled and ready."
-          : "Safe Online Exam configured. Publish and check availability in Canvas before students begin.",
+          ? serverMessage("server.quiz.enabledReady")
+          : serverMessage("server.quiz.enabledNotReady"),
         readiness,
         setting: toSebSettingView(setting, this.config.value.seb.defaultQuitPassword)
       };
@@ -555,7 +556,7 @@ export class QuizController {
     await this.authorization.requireInstructorForAssessment(request, courseId, quizId, true);
     const setting = await this.courseSettings.resetQuizToDefaults(courseId, quizId);
     if (!setting) {
-      return apiError(404, "No Safe Online Exam setting found for this quiz");
+      return apiError(404, serverMessage("server.quiz.settingMissing"));
     }
     return {
       success: true,
@@ -582,14 +583,14 @@ export class QuizController {
         );
         return {
           success: true,
-          message: "Safe Online Exam disabled.",
+          message: serverMessage("server.quiz.disabled"),
           setting: toSebSettingView(setting, this.config.value.seb.defaultQuitPassword)
         };
       }
       const setting = await this.assessments.disableSebWithAccessCode(courseId, quizId, userId);
       return {
         success: true,
-        message: "Safe Online Exam disabled.",
+        message: serverMessage("server.quiz.disabled"),
         setting: toSebSettingView(setting, this.config.value.seb.defaultQuitPassword)
       };
     } catch (error) {
@@ -626,11 +627,11 @@ export class QuizController {
         ? await this.assessments.regenerateContentAccessCode(courseId, quizId, parsed.assignmentId, userId)
         : await this.assessments.regenerateQuizAccessCode(courseId, quizId, userId);
       if (!setting) {
-        return apiError(404, "Safe Online Exam is not enabled for this quiz");
+        return apiError(404, serverMessage("server.quiz.notEnabled"));
       }
       return {
         success: true,
-        message: "Safe Online Exam access code regenerated. Students should reopen the quiz from Canvas."
+        message: serverMessage("server.quiz.codeRegenerated")
       };
     } catch (error) {
       if (isCanvasApiAuthorizationError(error)) {
@@ -686,10 +687,10 @@ export class QuizController {
   private async requireCopyableCourseTool(courseId: string, toolId: string): Promise<ExternalToolConfig> {
     const tool = (await this.courseSettings.getDefaults(courseId)).externalTools.find((entry) => entry.id === toolId);
     if (!tool) {
-      return apiError(404, "Exam tool not found", { error_code: "COURSE_TOOL_NOT_FOUND" });
+      return apiError(404, serverMessage("server.quiz.toolMissing"), { error_code: "COURSE_TOOL_NOT_FOUND" });
     }
     if (tool.managedByAdmin === true || tool.adminPresetId) {
-      return apiError(409, "School-managed exam tools cannot be copied from course settings.", {
+      return apiError(409, serverMessage("server.quiz.copyManagedDenied"), {
         error_code: "COURSE_TOOL_COPY_NOT_ALLOWED"
       });
     }

@@ -941,5 +941,40 @@ export const es = {
   "detector.submissionPending": "Envío aún no confirmado",
   "detector.newSubmissionHelp":
     "Safe Exam Browser permanece abierto. Regresa a la evaluación para comprobar si Canvas muestra algún mensaje y, si es necesario, vuelve a enviarla.",
-  "detector.working": "Procesando"
+  "detector.working": "Procesando",
+  "server.quiz.invalidUrl":
+    "Las URL permitidas deben ser URL HTTPS exactas o dominios concretos; no se permiten expresiones regulares ni comodines",
+  "server.quiz.invalidDomain": "Las reglas de dominios de SEB deben utilizar nombres de host concretos, sin comodines",
+  "server.quiz.invalidTool":
+    "Las herramientas externas deben utilizar una URL HTTPS de inicio exacta y rutas de recursos seguras explícitas",
+  "server.quiz.quizToolsList": "Las herramientas exclusivas de la evaluación deben proporcionarse como una lista",
+  "server.quiz.toolIdsList":
+    "La selección de herramientas debe ser una lista de identificadores de herramientas del curso",
+  "server.quiz.copyTargetRequired": "Selecciona al menos un curso en el que seas docente.",
+  "server.quiz.copyTargetInvalid": "Selecciona uno o más cursos válidos en los que seas docente.",
+  "server.quiz.copyLimit": "Copia una herramienta de evaluación a un máximo de {limit} cursos a la vez.",
+  "server.quiz.reauthorize":
+    "Canvas rechazó la autorización guardada. Autoriza nuevamente el acceso a Canvas para continuar.",
+  "server.quiz.permissionDenied":
+    "Canvas rechazó esta solicitud. La autorización guardada es válida, pero falta un permiso requerido en la clave de desarrollador o Canvas denegó el permiso del usuario en el curso. Verifica los permisos de la API de Canvas y vuelve a autorizar el acceso.",
+  "server.quiz.refreshed": "Datos de las evaluaciones actualizados correctamente",
+  "server.quiz.copyDifferentCourse": "Selecciona un curso diferente para copiar esta herramienta de evaluación.",
+  "server.quiz.copyTargetDenied": "Uno o más de los cursos seleccionados ya no están disponibles para ti como docente.",
+  "server.quiz.userMismatch": "El usuario no coincide",
+  "server.quiz.toolsManagedInCourse":
+    "Las definiciones de herramientas de evaluación se administran en la configuración del curso",
+  "server.quiz.idRequired": "Se requiere quizId o contentId",
+  "server.quiz.courseMismatch": "El curso no coincide",
+  "server.quiz.assessmentMissing": "No se encontró la evaluación",
+  "server.quiz.enabledReady": "Safe Online Exam está habilitado y listo.",
+  "server.quiz.enabledNotReady":
+    "Safe Online Exam está configurado. Publica la evaluación y verifica su disponibilidad en Canvas antes de que los estudiantes comiencen.",
+  "server.quiz.settingMissing": "No se encontró una configuración de Safe Online Exam para esta evaluación",
+  "server.quiz.disabled": "Safe Online Exam deshabilitado.",
+  "server.quiz.notEnabled": "Safe Online Exam no está habilitado para esta evaluación",
+  "server.quiz.codeRegenerated":
+    "Se regeneró el código de acceso de Safe Online Exam. Los estudiantes deben volver a abrir la evaluación desde Canvas.",
+  "server.quiz.toolMissing": "No se encontró la herramienta de evaluación",
+  "server.quiz.copyManagedDenied":
+    "Las herramientas de evaluación administradas por la institución no se pueden copiar desde la configuración del curso."
 } satisfies TranslationCatalog;

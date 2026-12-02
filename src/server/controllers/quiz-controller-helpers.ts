@@ -8,6 +8,7 @@ import {
   normalizeUrlRules
 } from "../../shared/models.js";
 import { apiError } from "../http/api-error.js";
+import { serverMessage } from "../http/server-i18n.js";
 
 export const COURSE_TOOL_COPY_TARGET_LIMIT = 100;
 export const COURSE_TOOL_COPY_CONCURRENCY = 6;
@@ -45,13 +46,9 @@ export function courseSecretUpdate(
 export function assertSafePolicyInput(body: Record<string, unknown>): void {
   const rules = Array.isArray(body.urlRules) ? body.urlRules : [];
   if (rules.some((rule) => normalizeUrlRules([rule as any]).length !== 1)) {
-    apiError(
-      400,
-      "Allowed URLs must be exact HTTPS URLs or concrete domains; regex and wildcard rules are not allowed",
-      {
-        error_code: "INVALID_SEB_URL_POLICY"
-      }
-    );
+    apiError(400, serverMessage("server.quiz.invalidUrl"), {
+      error_code: "INVALID_SEB_URL_POLICY"
+    });
   }
   for (const key of ["ssoDomains", "educationalToolDomains", "customDomains"] as const) {
     const values = Array.isArray(body[key]) ? (body[key] as unknown[]) : [];
@@ -64,7 +61,7 @@ export function assertSafePolicyInput(body: Record<string, unknown>): void {
             : normalizeConcreteDomains([value]).length !== 1)
       )
     ) {
-      apiError(400, "SEB domain rules must use concrete hostnames without wildcards", {
+      apiError(400, serverMessage("server.quiz.invalidDomain"), {
         error_code: "INVALID_SEB_DOMAIN_POLICY"
       });
     }
@@ -96,7 +93,7 @@ export function assertSafePolicyInput(body: Record<string, unknown>): void {
         normalizeExternalTools([tool as any]).length !== 1
     )
   ) {
-    apiError(400, "External tools must use an exact HTTPS launch URL and explicit safe resource paths", {
+    apiError(400, serverMessage("server.quiz.invalidTool"), {
       error_code: "INVALID_SEB_TOOL_POLICY"
     });
   }
@@ -110,7 +107,7 @@ export function requestedQuizOnlyTools(
     return normalizeExternalTools(existing);
   }
   if (!Array.isArray(body.quizOnlyExternalTools)) {
-    return apiError(400, "Quiz-only exam tools must be a list", {
+    return apiError(400, serverMessage("server.quiz.quizToolsList"), {
       error_code: "INVALID_SEB_TOOL_POLICY"
     });
   }
@@ -130,7 +127,7 @@ export function requestedExternalToolIds(
     return existing;
   }
   if (body.externalToolIds !== null && !Array.isArray(body.externalToolIds)) {
-    apiError(400, "Exam tool selections must be a list of course tool ids", {
+    apiError(400, serverMessage("server.quiz.toolIdsList"), {
       error_code: "INVALID_SEB_TOOL_SELECTION"
     });
   }
@@ -139,7 +136,9 @@ export function requestedExternalToolIds(
 
 export function copyTargetCourseIds(body: Record<string, unknown>): string[] {
   if (!Array.isArray(body.courseIds)) {
-    return apiError(400, "Choose at least one instructor course.", { error_code: "COURSE_TOOL_COPY_TARGETS_REQUIRED" });
+    return apiError(400, serverMessage("server.quiz.copyTargetRequired"), {
+      error_code: "COURSE_TOOL_COPY_TARGETS_REQUIRED"
+    });
   }
   const ids = Array.from(
     new Set(
@@ -150,12 +149,12 @@ export function copyTargetCourseIds(body: Record<string, unknown>): string[] {
     )
   );
   if (!ids.length || ids.length !== body.courseIds.length) {
-    return apiError(400, "Choose one or more valid instructor courses.", {
+    return apiError(400, serverMessage("server.quiz.copyTargetInvalid"), {
       error_code: "COURSE_TOOL_COPY_TARGETS_REQUIRED"
     });
   }
   if (ids.length > COURSE_TOOL_COPY_TARGET_LIMIT) {
-    return apiError(409, `Copy one exam tool to at most ${COURSE_TOOL_COPY_TARGET_LIMIT} courses at a time.`, {
+    return apiError(409, serverMessage("server.quiz.copyLimit", { limit: COURSE_TOOL_COPY_TARGET_LIMIT }), {
       error_code: "COURSE_TOOL_COPY_LIMIT"
     });
   }
@@ -220,7 +219,7 @@ export function canvasAuthorizationRequired(courseId: string, userId: string): R
   return {
     success: false,
     requiresAuth: true,
-    message: "Canvas rejected the saved authorization. Reauthorize Canvas access to continue.",
+    message: serverMessage("server.quiz.reauthorize"),
     authUrl: `/api/oauth2reauthorize?course_id=${encodeURIComponent(courseId)}&user_id=${encodeURIComponent(userId)}&redirect_url=${encodeURIComponent(`/lti/launch?course_id=${courseId}&user_id=${userId}`)}`
   };
 }
@@ -229,8 +228,7 @@ export function canvasPermissionDenied(error: CanvasApiPermissionError): Record<
   return {
     success: false,
     error_code: "CANVAS_PERMISSION_DENIED",
-    message:
-      "Canvas denied this request. The saved Canvas authorization is valid, but the Developer Key is missing a required scope or Canvas denied the user's course permission. Confirm the Canvas API scope set, then reauthorize Canvas.",
+    message: serverMessage("server.quiz.permissionDenied"),
     canvasStatus: error.status,
     canvasPath: safeCanvasPath(error.url)
   };

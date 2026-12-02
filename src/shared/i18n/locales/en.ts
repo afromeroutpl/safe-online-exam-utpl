@@ -883,5 +883,35 @@ export const en = {
   "detector.submissionPending": "Submission not confirmed yet",
   "detector.newSubmissionHelp":
     "Safe Exam Browser is still open. Return to your quiz to check for a message from Canvas, then submit again if you need to.",
-  "detector.working": "Working"
+  "detector.working": "Working",
+  "server.quiz.invalidUrl":
+    "Allowed URLs must be exact HTTPS URLs or concrete domains; regex and wildcard rules are not allowed",
+  "server.quiz.invalidDomain": "SEB domain rules must use concrete hostnames without wildcards",
+  "server.quiz.invalidTool": "External tools must use an exact HTTPS launch URL and explicit safe resource paths",
+  "server.quiz.quizToolsList": "Quiz-only exam tools must be a list",
+  "server.quiz.toolIdsList": "Exam tool selections must be a list of course tool ids",
+  "server.quiz.copyTargetRequired": "Choose at least one instructor course.",
+  "server.quiz.copyTargetInvalid": "Choose one or more valid instructor courses.",
+  "server.quiz.copyLimit": "Copy one exam tool to at most {limit} courses at a time.",
+  "server.quiz.reauthorize": "Canvas rejected the saved authorization. Reauthorize Canvas access to continue.",
+  "server.quiz.permissionDenied":
+    "Canvas denied this request. The saved Canvas authorization is valid, but the Developer Key is missing a required scope or Canvas denied the user's course permission. Confirm the Canvas API scope set, then reauthorize Canvas.",
+  "server.quiz.refreshed": "Quiz data refreshed successfully",
+  "server.quiz.copyDifferentCourse": "Choose a different course to copy this exam tool.",
+  "server.quiz.copyTargetDenied": "One or more selected courses are no longer available to you as an instructor.",
+  "server.quiz.userMismatch": "User mismatch",
+  "server.quiz.toolsManagedInCourse": "Exam tool definitions are managed in Course settings",
+  "server.quiz.idRequired": "quizId or contentId is required",
+  "server.quiz.courseMismatch": "Course mismatch",
+  "server.quiz.assessmentMissing": "Assessment not found",
+  "server.quiz.enabledReady": "Safe Online Exam enabled and ready.",
+  "server.quiz.enabledNotReady":
+    "Safe Online Exam configured. Publish and check availability in Canvas before students begin.",
+  "server.quiz.settingMissing": "No Safe Online Exam setting found for this quiz",
+  "server.quiz.disabled": "Safe Online Exam disabled.",
+  "server.quiz.notEnabled": "Safe Online Exam is not enabled for this quiz",
+  "server.quiz.codeRegenerated":
+    "Safe Online Exam access code regenerated. Students should reopen the quiz from Canvas.",
+  "server.quiz.toolMissing": "Exam tool not found",
+  "server.quiz.copyManagedDenied": "School-managed exam tools cannot be copied from course settings."
 } as const;
