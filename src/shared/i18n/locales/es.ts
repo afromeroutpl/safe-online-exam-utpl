@@ -1,6 +1,62 @@
 import type { TranslationCatalog } from "../types.js";
 
 export const es = {
+  "server.admin.selectTerm": "Selecciona un periodo académico activo de Canvas.",
+  "server.admin.outsideRoot": "El curso no pertenece a esta cuenta raíz de Canvas.",
+  "server.admin.presetLimit": "Esta cuenta ya alcanzó el límite de 32 herramientas institucionales preconfiguradas.",
+  "server.admin.presetAssigned": "Retira esta herramienta de los cursos asignados antes de eliminarla.",
+  "server.admin.assignedBoolean": "El campo assigned debe ser un valor booleano.",
+  "server.admin.rolloutFailed": "No se pudo actualizar el curso. La asignación se guardó y puede volver a intentarse.",
+  "server.admin.rolloutLimit": "Una distribución puede incluir como máximo 2.000 cursos conectados.",
+  "server.admin.resetConfirm": "Ingresa el identificador del curso de Canvas para confirmar el restablecimiento.",
+  "server.admin.resetDone":
+    "Se eliminaron los códigos de acceso de las evaluaciones en Canvas y se restableció la configuración local del curso. Se conservó la autorización de Canvas.",
+  "server.admin.resetBusy":
+    "El restablecimiento de este curso ya está en progreso. Espera a que finalice antes de volver a intentarlo.",
+  "server.admin.resetIdentity":
+    "Canvas no proporcionó un identificador de evaluación necesario para el restablecimiento. No se eliminaron los registros del curso; actualiza el curso y vuelve a intentarlo.",
+  "server.admin.resetRollback":
+    "El restablecimiento se detuvo, pero no se pudieron restaurar uno o más códigos de acceso anteriores de Canvas. Actualiza el curso y verifica cada evaluación antes de volver a intentarlo.",
+  "server.admin.resetUnknown":
+    "No se pudo confirmar el resultado del restablecimiento en la base de datos y es posible que haya finalizado. Actualiza el estado local del curso y verifica los códigos de acceso de todas las evaluaciones de Canvas antes de volver a intentarlo.",
+  "server.admin.resetMissingCode":
+    "Una evaluación habilitada y guardada no tiene un código de acceso de Canvas recuperable. No se eliminaron los registros del curso; verifica la evaluación y regulariza su código de acceso antes de volver a intentarlo.",
+  "server.admin.resetLockLost":
+    "No se pudo confirmar que el restablecimiento mantuviera el bloqueo de operación hasta finalizar. Es posible que haya finalizado; actualiza el curso y verifica los códigos de acceso de las evaluaciones de Canvas antes de volver a intentarlo.",
+  "server.admin.resetAssessmentBusy":
+    "Ya hay una actualización de evaluación en progreso. Espera a que finalice, actualiza el curso y vuelve a intentarlo; no se eliminaron los registros del curso.",
+  "server.admin.resetAuthExpired":
+    "La autorización de Canvas expiró antes de poder deshabilitar todas las evaluaciones. Vuelve a conectar Canvas e inténtalo nuevamente; no se eliminaron los registros del curso.",
+  "server.admin.resetPermissionDenied":
+    "Canvas denegó el acceso a al menos una evaluación. Revisa los permisos de la Developer Key del administrador y del curso, e inténtalo nuevamente; no se eliminaron los registros del curso.",
+  "server.admin.resetCanvasFailed":
+    "Canvas no pudo deshabilitar todas las evaluaciones. No se eliminaron los registros del curso; espera un momento, actualiza el curso y vuelve a intentar el restablecimiento.",
+  "server.admin.settingMissing": "No se encontró una configuración de Safe Online Exam para esta evaluación.",
+  "server.admin.notEnabled": "Safe Online Exam no está habilitado para esta evaluación.",
+  "server.admin.requiredBoolean": "El campo required debe ser un valor booleano.",
+  "server.admin.assessmentMissing": "No se encontró la evaluación.",
+  "server.admin.presetMissing": "No se encontró la herramienta institucional preconfigurada.",
+  "server.admin.courseMissing": "No se encontró el curso conectado.",
+  "server.admin.courseIdsRequired": "Proporciona uno o más identificadores o URL de cursos de Canvas.",
+  "server.admin.courseIdsRange": "Proporciona entre 1 y {limit} identificadores o URL válidos de cursos de Canvas.",
+  "server.admin.bulkSelectionRequired": "Debes realizar una selección para la asignación masiva.",
+  "server.admin.bulkBooleans": "Los campos assigned y all deben ser valores booleanos.",
+  "server.admin.connectedCourseRequired": "Selecciona al menos un curso conectado.",
+  "server.admin.untitledAssessment": "Evaluación sin título",
+  "server.admin.presetRequired": "Debes proporcionar una herramienta institucional preconfigurada.",
+  "server.admin.presetLength":
+    "Los nombres de las herramientas deben tener entre 1 y 80 caracteres y las descripciones como máximo 240 caracteres.",
+  "server.admin.presetDefinition": "Debes proporcionar una definición válida de la herramienta externa.",
+  "server.admin.presetResources":
+    "Los recursos de la herramienta deben utilizar URL HTTPS explícitas o dominios confirmados.",
+  "server.admin.presetLaunchUrl":
+    "Las herramientas requieren una URL HTTPS de inicio exacta y reglas de acceso a recursos seguras.",
+  "server.admin.classicIdMissing": "El identificador de la evaluación clásica no está disponible.",
+  "server.admin.newQuizIdMissing": "El identificador de la tarea de New Quizzes no está disponible.",
+  "server.home.launchTitle": "Iniciar desde Canvas",
+  "server.home.launchHelp":
+    "Esta herramienta está disponible a través de Canvas. Abre el curso en Canvas e inicia Safe Online Exam desde el enlace LTI configurado.",
+
   "common.save": "Guardar",
   "common.cancel": "Cancelar",
   "common.close": "Cerrar",

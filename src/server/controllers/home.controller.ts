@@ -4,7 +4,8 @@ import { Controller, Get, Header, Res, ServiceUnavailableException } from "@nest
 import type { Response } from "express";
 import { AppConfig } from "../config/app-config.js";
 import { RepositoryProvider } from "../data/repositories.js";
-import { renderAppShell, renderFallbackHtml } from "../http/app-shell.js";
+import { escapeHtml, renderAppShell, renderFallbackHtml } from "../http/app-shell.js";
+import { serverMessage } from "../http/server-i18n.js";
 
 @Controller()
 export class HomeController {
@@ -26,9 +27,10 @@ export class HomeController {
   @Get("/login")
   @Header("content-type", "text/html; charset=utf-8")
   login(): string {
+    const title = serverMessage("server.home.launchTitle");
     return renderFallbackHtml(
-      "Launch from Canvas",
-      "<h1>Launch from Canvas</h1><p>This tool is available through Canvas. Open the course in Canvas and launch Safe Online Exam from the configured LTI link.</p>"
+      title,
+      `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(serverMessage("server.home.launchHelp"))}</p>`
     );
   }
 
@@ -47,7 +49,7 @@ export class HomeController {
   private renderSetup(detailed: boolean): string {
     const toolUrl = this.config.getRequiredToolUrl();
     return renderAppShell({
-      title: "Safe Online Exam setup",
+      title: serverMessage("admin.setupTitle"),
       view: "admin-setup",
       initialData: {
         toolUrl,

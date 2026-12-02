@@ -11,6 +11,7 @@ import type {
 import { AppConfig } from "../config/app-config.js";
 import { RepositoryProvider } from "../data/repositories.js";
 import { apiError } from "../http/api-error.js";
+import { serverMessage } from "../http/server-i18n.js";
 import { toSebSettingView } from "../http/seb-response.js";
 import { AdminAuthorizationService } from "../services/admin-authorization.service.js";
 import {
@@ -224,7 +225,7 @@ export class AdminController {
     const terms = await this.canvasApi.getAdminEnrollmentTerms(principal.rootAccountId, principal.canvasUserId);
     const selected = terms.find((term) => term.id === termId);
     if (!selected) {
-      return apiError(400, "Select an active Canvas enrollment term", {
+      return apiError(400, serverMessage("server.admin.selectTerm"), {
         error_code: "INVALID_OPERATIONAL_TERM"
       });
     }
@@ -249,7 +250,7 @@ export class AdminController {
         const { course: canvasCourse } = await this.authorization.requireAdminForCourse(request, courseId, true);
         const rootAccountId = await this.resolveCourseRootAccount(canvasCourse, principal.canvasUserId);
         if (rootAccountId !== principal.rootAccountId) {
-          results.push({ courseId, success: false, error: "Course is outside this root account" });
+          results.push({ courseId, success: false, error: serverMessage("server.admin.outsideRoot") });
           continue;
         }
         const connection = await this.assessments.withCourseWriteLock(courseId, async (operationLease) => {
@@ -281,7 +282,7 @@ export class AdminController {
       { field: "rootAccountId", op: "==", value: principal.rootAccountId }
     ]);
     if (existing.length >= 32) {
-      return apiError(409, "This account already has the maximum of 32 school tool presets", {
+      return apiError(409, serverMessage("server.admin.presetLimit"), {
         error_code: "ADMIN_TOOL_PRESET_LIMIT"
       });
     }
@@ -359,7 +360,7 @@ export class AdminController {
       { field: "presetId", op: "==", value: presetId }
     ]);
     if (assignments.some((assignment) => assignment.desiredAssigned || assignment.status !== "applied")) {
-      return apiError(409, "Remove this preset from its courses before deleting it", {
+      return apiError(409, serverMessage("server.admin.presetAssigned"), {
         error_code: "ADMIN_TOOL_PRESET_ASSIGNED"
       });
     }
@@ -385,14 +386,14 @@ export class AdminController {
         ? (body as { assigned: boolean }).assigned
         : null;
     if (assigned === null) {
-      return apiError(400, "assigned must be a boolean");
+      return apiError(400, serverMessage("server.admin.assignedBoolean"));
     }
     const { principal } = await this.authorization.requireAdminForCourse(request, courseId, true);
     const preset = await this.requireToolPreset(principal, presetId);
     await this.saveAssignmentIntent(principal, preset.id, courseId, assigned);
     const rollout = await this.reconcilePresetAssignments(request, principal, preset, false, 1);
     if (rollout.failed) {
-      return apiError(502, "The course could not be updated. The assignment was saved and can be retried.", {
+      return apiError(502, serverMessage("server.admin.rolloutFailed"), {
         error_code: "ADMIN_TOOL_PRESET_ROLLOUT_FAILED"
       });
     }
@@ -416,7 +417,7 @@ export class AdminController {
       courseIds = connections.map((course) => course.courseId);
     }
     if (courseIds.length > 2_000) {
-      return apiError(409, "A rollout may contain at most 2,000 connected courses", {
+      return apiError(409, serverMessage("server.admin.rolloutLimit"), {
         error_code: "ADMIN_TOOL_PRESET_ROLLOUT_LIMIT"
       });
     }
@@ -500,7 +501,7 @@ export class AdminController {
       Array.isArray(body) ||
       (body as { confirmation?: unknown }).confirmation !== courseId
     ) {
-      return apiError(400, "Enter the Canvas course ID to confirm this reset", {
+      return apiError(400, serverMessage("server.admin.resetConfirm"), {
         error_code: "ADMIN_COURSE_RESET_CONFIRMATION_REQUIRED"
       });
     }
@@ -512,100 +513,63 @@ export class AdminController {
       );
       return {
         success: true,
-        message:
-          "Canvas assessment access codes were removed and the local course setup was reset. Canvas authorization was preserved.",
+        message: serverMessage("server.admin.resetDone"),
         ...result
       };
     } catch (error) {
       if (error instanceof CourseResetInProgressError) {
-        return apiError(409, "This course is already being reset. Wait for it to finish before trying again.", {
+        return apiError(409, serverMessage("server.admin.resetBusy"), {
           error_code: "COURSE_RESET_IN_PROGRESS"
         });
       }
       if (error instanceof CourseResetAssessmentIdentityError) {
-        return apiError(
-          409,
-          "Canvas did not provide an assessment identifier required for reset. Course records were not deleted; refresh the course and retry.",
-          {
-            error_code: "ADMIN_COURSE_RESET_ASSESSMENT_IDENTITY_UNAVAILABLE"
-          }
-        );
+        return apiError(409, serverMessage("server.admin.resetIdentity"), {
+          error_code: "ADMIN_COURSE_RESET_ASSESSMENT_IDENTITY_UNAVAILABLE"
+        });
       }
       if (error instanceof CourseResetCompensationError) {
-        return apiError(
-          409,
-          "The reset stopped, but one or more prior Canvas access codes could not be restored. Refresh the course and verify every assessment before retrying.",
-          {
-            error_code: "ADMIN_COURSE_RESET_ROLLBACK_VERIFY_REQUIRED"
-          }
-        );
+        return apiError(409, serverMessage("server.admin.resetRollback"), {
+          error_code: "ADMIN_COURSE_RESET_ROLLBACK_VERIFY_REQUIRED"
+        });
       }
       if (error instanceof CourseResetOutcomeUnknownError) {
-        return apiError(
-          409,
-          "The database reset outcome could not be confirmed and may have completed. Refresh the local course state and verify every Canvas assessment access code before retrying.",
-          {
-            error_code: "ADMIN_COURSE_RESET_VERIFY_REQUIRED"
-          }
-        );
+        return apiError(409, serverMessage("server.admin.resetUnknown"), {
+          error_code: "ADMIN_COURSE_RESET_VERIFY_REQUIRED"
+        });
       }
       if (error instanceof AssessmentAccessCodeConsistencyError) {
-        return apiError(
-          409,
-          "A saved enabled assessment has no recoverable Canvas access code. Course records were not deleted; verify the assessment and reconcile its access code before retrying.",
-          {
-            error_code: "ADMIN_COURSE_RESET_VERIFY_REQUIRED"
-          }
-        );
+        return apiError(409, serverMessage("server.admin.resetMissingCode"), {
+          error_code: "ADMIN_COURSE_RESET_VERIFY_REQUIRED"
+        });
       }
       if (
         error instanceof AssessmentOperationLockLostError ||
         error instanceof CourseMutationOperationLockLostError ||
         error instanceof CourseResetOperationLockLostError
       ) {
-        return apiError(
-          409,
-          "The reset could not confirm operation-lock ownership through completion. It may have completed; refresh the course and verify Canvas assessment access codes before retrying.",
-          {
-            error_code: "ADMIN_COURSE_RESET_VERIFY_REQUIRED"
-          }
-        );
+        return apiError(409, serverMessage("server.admin.resetLockLost"), {
+          error_code: "ADMIN_COURSE_RESET_VERIFY_REQUIRED"
+        });
       }
       if (error instanceof AssessmentOperationInProgressError || error instanceof CourseMutationInProgressError) {
-        return apiError(
-          409,
-          "An assessment update is already in progress. Wait for it to finish, refresh the course, and retry; course records were not deleted.",
-          {
-            error_code: "ADMIN_COURSE_RESET_ASSESSMENT_BUSY"
-          }
-        );
+        return apiError(409, serverMessage("server.admin.resetAssessmentBusy"), {
+          error_code: "ADMIN_COURSE_RESET_ASSESSMENT_BUSY"
+        });
       }
       if (isCanvasApiAuthorizationError(error)) {
-        return apiError(
-          401,
-          "Canvas authorization expired before every assessment could be disabled. Reconnect Canvas and retry; course records were not deleted.",
-          {
-            error_code: "CANVAS_AUTHORIZATION_REQUIRED"
-          }
-        );
+        return apiError(401, serverMessage("server.admin.resetAuthExpired"), {
+          error_code: "CANVAS_AUTHORIZATION_REQUIRED"
+        });
       }
       if (isCanvasApiPermissionError(error)) {
-        return apiError(
-          403,
-          "Canvas denied access to at least one assessment. Check the administrator Developer Key scopes and course permissions, then retry; course records were not deleted.",
-          {
-            error_code: "CANVAS_PERMISSION_DENIED"
-          }
-        );
+        return apiError(403, serverMessage("server.admin.resetPermissionDenied"), {
+          error_code: "CANVAS_PERMISSION_DENIED"
+        });
       }
       if (isCanvasApiRequestError(error)) {
-        return apiError(
-          502,
-          "Canvas could not disable every assessment. Course records were not deleted; wait a moment, refresh the course, and retry the reset.",
-          {
-            error_code: "ADMIN_COURSE_RESET_CANVAS_FAILED"
-          }
-        );
+        return apiError(502, serverMessage("server.admin.resetCanvasFailed"), {
+          error_code: "ADMIN_COURSE_RESET_CANVAS_FAILED"
+        });
       }
       throw error;
     }
@@ -701,7 +665,7 @@ export class AdminController {
     void principal;
     const setting = await this.courseSettings.resetQuizQuitPasswordToDefault(courseId, assessmentId);
     if (!setting) {
-      return apiError(404, "No Safe Online Exam setting was found for this assessment", {
+      return apiError(404, serverMessage("server.admin.settingMissing"), {
         error_code: "ASSESSMENT_SETTING_NOT_FOUND"
       });
     }
@@ -732,7 +696,7 @@ export class AdminController {
             "account_admin"
           );
     if (!setting) {
-      return apiError(409, "Safe Online Exam is not enabled for this assessment", { error_code: "SEB_NOT_ENABLED" });
+      return apiError(409, serverMessage("server.admin.notEnabled"), { error_code: "SEB_NOT_ENABLED" });
     }
     return { success: true, setting: toSebSettingView(setting, this.config.value.seb.defaultQuitPassword) };
   }
@@ -748,7 +712,7 @@ export class AdminController {
     void principal;
     const setting = await this.courseSettings.resetQuizToDefaults(courseId, assessment.id);
     if (!setting) {
-      return apiError(404, "No Safe Online Exam setting was found for this assessment", {
+      return apiError(404, serverMessage("server.admin.settingMissing"), {
         error_code: "ASSESSMENT_SETTING_NOT_FOUND"
       });
     }
@@ -768,7 +732,7 @@ export class AdminController {
       Array.isArray(body) ||
       typeof (body as { required?: unknown }).required !== "boolean"
     ) {
-      return apiError(400, "required must be a boolean");
+      return apiError(400, serverMessage("server.admin.requiredBoolean"));
     }
     const required = (body as { required: boolean }).required;
     const { principal } = await this.authorization.requireAdminForCourse(request, courseId, true);
@@ -823,11 +787,11 @@ export class AdminController {
   private async requireAssessment(courseId: string, assessmentId: string): Promise<AssessmentRecord> {
     const canonicalId = canonicalSebConfigContentId(assessmentId);
     if (!canonicalId) {
-      return apiError(404, "Assessment not found", { error_code: "ASSESSMENT_NOT_FOUND" });
+      return apiError(404, serverMessage("server.admin.assessmentMissing"), { error_code: "ASSESSMENT_NOT_FOUND" });
     }
     const assessment = await this.assessments.getAssessmentRecord(canonicalId);
     if (!assessment || assessment.courseId !== courseId) {
-      return apiError(404, "Assessment not found", { error_code: "ASSESSMENT_NOT_FOUND" });
+      return apiError(404, serverMessage("server.admin.assessmentMissing"), { error_code: "ASSESSMENT_NOT_FOUND" });
     }
     return assessment;
   }
@@ -837,11 +801,11 @@ export class AdminController {
     presetId: string
   ): Promise<AdminToolPresetRecord> {
     if (!/^[a-f0-9-]{36}$/iu.test(presetId)) {
-      return apiError(404, "School tool preset not found", { error_code: "ADMIN_TOOL_PRESET_NOT_FOUND" });
+      return apiError(404, serverMessage("server.admin.presetMissing"), { error_code: "ADMIN_TOOL_PRESET_NOT_FOUND" });
     }
     const preset = await this.repositories.value.adminToolPresets.get(presetId);
     if (!preset || preset.rootAccountId !== principal.rootAccountId) {
-      return apiError(404, "School tool preset not found", { error_code: "ADMIN_TOOL_PRESET_NOT_FOUND" });
+      return apiError(404, serverMessage("server.admin.presetMissing"), { error_code: "ADMIN_TOOL_PRESET_NOT_FOUND" });
     }
     return preset;
   }
@@ -1026,7 +990,7 @@ export class AdminController {
       `${principal.rootAccountId}:${courseId}`
     );
     if (!connection || connection.rootAccountId !== principal.rootAccountId) {
-      return apiError(404, "Connected course not found", { error_code: "ADMIN_COURSE_NOT_CONNECTED" });
+      return apiError(404, serverMessage("server.admin.courseMissing"), { error_code: "ADMIN_COURSE_NOT_CONNECTED" });
     }
     return connection;
   }

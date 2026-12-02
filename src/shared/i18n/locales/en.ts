@@ -1,4 +1,56 @@
 export const en = {
+  "server.admin.selectTerm": "Select an active Canvas enrollment term",
+  "server.admin.outsideRoot": "Course is outside this root account",
+  "server.admin.presetLimit": "This account already has the maximum of 32 school tool presets",
+  "server.admin.presetAssigned": "Remove this preset from its courses before deleting it",
+  "server.admin.assignedBoolean": "assigned must be a boolean",
+  "server.admin.rolloutFailed": "The course could not be updated. The assignment was saved and can be retried.",
+  "server.admin.rolloutLimit": "A rollout may contain at most 2,000 connected courses",
+  "server.admin.resetConfirm": "Enter the Canvas course ID to confirm this reset",
+  "server.admin.resetDone":
+    "Canvas assessment access codes were removed and the local course setup was reset. Canvas authorization was preserved.",
+  "server.admin.resetBusy": "This course is already being reset. Wait for it to finish before trying again.",
+  "server.admin.resetIdentity":
+    "Canvas did not provide an assessment identifier required for reset. Course records were not deleted; refresh the course and retry.",
+  "server.admin.resetRollback":
+    "The reset stopped, but one or more prior Canvas access codes could not be restored. Refresh the course and verify every assessment before retrying.",
+  "server.admin.resetUnknown":
+    "The database reset outcome could not be confirmed and may have completed. Refresh the local course state and verify every Canvas assessment access code before retrying.",
+  "server.admin.resetMissingCode":
+    "A saved enabled assessment has no recoverable Canvas access code. Course records were not deleted; verify the assessment and reconcile its access code before retrying.",
+  "server.admin.resetLockLost":
+    "The reset could not confirm operation-lock ownership through completion. It may have completed; refresh the course and verify Canvas assessment access codes before retrying.",
+  "server.admin.resetAssessmentBusy":
+    "An assessment update is already in progress. Wait for it to finish, refresh the course, and retry; course records were not deleted.",
+  "server.admin.resetAuthExpired":
+    "Canvas authorization expired before every assessment could be disabled. Reconnect Canvas and retry; course records were not deleted.",
+  "server.admin.resetPermissionDenied":
+    "Canvas denied access to at least one assessment. Check the administrator Developer Key scopes and course permissions, then retry; course records were not deleted.",
+  "server.admin.resetCanvasFailed":
+    "Canvas could not disable every assessment. Course records were not deleted; wait a moment, refresh the course, and retry the reset.",
+  "server.admin.settingMissing": "No Safe Online Exam setting was found for this assessment",
+  "server.admin.notEnabled": "Safe Online Exam is not enabled for this assessment",
+  "server.admin.requiredBoolean": "required must be a boolean",
+  "server.admin.assessmentMissing": "Assessment not found",
+  "server.admin.presetMissing": "School tool preset not found",
+  "server.admin.courseMissing": "Connected course not found",
+  "server.admin.courseIdsRequired": "Provide one or more Canvas course IDs or course URLs",
+  "server.admin.courseIdsRange": "Provide between 1 and {limit} valid Canvas course IDs or URLs",
+  "server.admin.bulkSelectionRequired": "A bulk assignment selection is required",
+  "server.admin.bulkBooleans": "assigned and all must be booleans",
+  "server.admin.connectedCourseRequired": "Select at least one connected course",
+  "server.admin.untitledAssessment": "Untitled assessment",
+  "server.admin.presetRequired": "A school tool preset is required",
+  "server.admin.presetLength": "Preset names must be 1–80 characters and descriptions must be at most 240 characters",
+  "server.admin.presetDefinition": "A valid external tool definition is required",
+  "server.admin.presetResources": "Preset resources must use explicit HTTPS URLs or confirmed domains",
+  "server.admin.presetLaunchUrl": "Preset tools require an exact HTTPS launch URL and safe resource rules",
+  "server.admin.classicIdMissing": "Classic Quiz identifier is unavailable",
+  "server.admin.newQuizIdMissing": "New Quiz assignment identifier is unavailable",
+  "server.home.launchTitle": "Launch from Canvas",
+  "server.home.launchHelp":
+    "This tool is available through Canvas. Open the course in Canvas and launch Safe Online Exam from the configured LTI link.",
+
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.close": "Close",

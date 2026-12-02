@@ -6,6 +6,7 @@ import {
   YOUTUBE_VIDEO_TOOL_PRESET
 } from "../../shared/models.js";
 import { apiError } from "../http/api-error.js";
+import { serverMessage } from "../http/server-i18n.js";
 import { evaluateAssessmentReadiness } from "../services/assessment-helpers.js";
 import { hasEffectiveSebQuitPassword } from "../services/seb-quit-password.js";
 
@@ -142,7 +143,7 @@ export function decodeCanvasPageCursor(value: unknown): number {
 
 export function normalizedCourseIds(body: unknown): string[] {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return apiError(400, "Provide one or more Canvas course IDs or course URLs");
+    return apiError(400, serverMessage("server.admin.courseIdsRequired"));
   }
   const input = body as { courseIds?: unknown; input?: unknown };
   const rawValues = Array.isArray(input.courseIds)
@@ -162,7 +163,7 @@ export function normalizedCourseIds(body: unknown): string[] {
     )
   );
   if (!courseIds.length || courseIds.length > ADMIN_BULK_LIMIT) {
-    return apiError(400, `Provide between 1 and ${ADMIN_BULK_LIMIT} valid Canvas course IDs or URLs`, {
+    return apiError(400, serverMessage("server.admin.courseIdsRange", { limit: ADMIN_BULK_LIMIT }), {
       error_code: "INVALID_ADMIN_COURSE_IDS"
     });
   }
@@ -171,11 +172,11 @@ export function normalizedCourseIds(body: unknown): string[] {
 
 export function normalizedOperationalTermId(body: unknown): string {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return apiError(400, "Select an active Canvas enrollment term");
+    return apiError(400, serverMessage("server.admin.selectTerm"));
   }
   const termId = (body as { termId?: unknown }).termId;
   if (typeof termId !== "string" || !/^\d+$/u.test(termId)) {
-    return apiError(400, "Select an active Canvas enrollment term");
+    return apiError(400, serverMessage("server.admin.selectTerm"));
   }
   return termId;
 }
@@ -186,11 +187,11 @@ export function normalizedBulkAssignmentInput(body: unknown): {
   courseIds: string[];
 } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return apiError(400, "A bulk assignment selection is required");
+    return apiError(400, serverMessage("server.admin.bulkSelectionRequired"));
   }
   const input = body as { assigned?: unknown; all?: unknown; courseIds?: unknown };
   if (typeof input.assigned !== "boolean" || typeof input.all !== "boolean") {
-    return apiError(400, "assigned and all must be booleans");
+    return apiError(400, serverMessage("server.admin.bulkBooleans"));
   }
   const courseIds = Array.isArray(input.courseIds)
     ? Array.from(
@@ -203,7 +204,7 @@ export function normalizedBulkAssignmentInput(body: unknown): {
       )
     : [];
   if (!input.all && !courseIds.length) {
-    return apiError(400, "Select at least one connected course");
+    return apiError(400, serverMessage("server.admin.connectedCourseRequired"));
   }
   return { assigned: input.assigned, all: input.all, courseIds };
 }
@@ -216,7 +217,7 @@ export function adminAssessmentView(assessment: AssessmentRecord, defaultQuitPas
     id: assessment.id,
     courseId: assessment.courseId,
     contentType: assessment.contentType,
-    title: assessment.canvas.title || "Untitled assessment",
+    title: assessment.canvas.title || serverMessage("server.admin.untitledAssessment"),
     htmlUrl: assessment.canvas.htmlUrl || null,
     published: assessment.canvas.published ?? null,
     publicationStatus: assessment.canvas.publication?.status || "unknown",
@@ -241,18 +242,18 @@ export function normalizedToolPresetInput(body: unknown): {
   tool: ExternalToolConfig;
 } {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return apiError(400, "A school tool preset is required");
+    return apiError(400, serverMessage("server.admin.presetRequired"));
   }
   const input = body as Record<string, unknown>;
   const name = typeof input.name === "string" ? input.name.trim().replace(/\s+/gu, " ") : "";
   const description = typeof input.description === "string" ? input.description.trim().replace(/\s+/gu, " ") : "";
   if (!name || name.length > 80 || description.length > 240) {
-    return apiError(400, "Preset names must be 1–80 characters and descriptions must be at most 240 characters", {
+    return apiError(400, serverMessage("server.admin.presetLength"), {
       error_code: "INVALID_ADMIN_TOOL_PRESET"
     });
   }
   if (!input.tool || typeof input.tool !== "object" || Array.isArray(input.tool)) {
-    return apiError(400, "A valid external tool definition is required", {
+    return apiError(400, serverMessage("server.admin.presetDefinition"), {
       error_code: "INVALID_ADMIN_TOOL_PRESET"
     });
   }
@@ -273,7 +274,7 @@ export function normalizedToolPresetInput(body: unknown): {
           (rule as { broadDomainConfirmed?: unknown }).broadDomainConfirmed !== true)
     )
   ) {
-    return apiError(400, "Preset resources must use explicit HTTPS URLs or confirmed domains", {
+    return apiError(400, serverMessage("server.admin.presetResources"), {
       error_code: "INVALID_ADMIN_TOOL_PRESET"
     });
   }
@@ -289,7 +290,7 @@ export function normalizedToolPresetInput(body: unknown): {
     }
   ]);
   if (!tool || typeof rawTool.url !== "string" || !rawTool.url.trim().startsWith("https://")) {
-    return apiError(400, "Preset tools require an exact HTTPS launch URL and safe resource rules", {
+    return apiError(400, serverMessage("server.admin.presetLaunchUrl"), {
       error_code: "INVALID_ADMIN_TOOL_PRESET"
     });
   }
@@ -299,7 +300,7 @@ export function normalizedToolPresetInput(body: unknown): {
 export function requiredQuizId(assessment: AssessmentRecord): string {
   const value = assessment.canvas.quizId || assessment.canvas.id;
   if (!value) {
-    return apiError(409, "Classic Quiz identifier is unavailable", { error_code: "ASSESSMENT_ID_UNAVAILABLE" });
+    return apiError(409, serverMessage("server.admin.classicIdMissing"), { error_code: "ASSESSMENT_ID_UNAVAILABLE" });
   }
   return value;
 }
@@ -308,7 +309,7 @@ export function requiredAssignmentId(assessment: AssessmentRecord): string {
   const parsed = parseNewQuizContentId(assessment.id);
   const value = assessment.canvas.assignmentId || parsed?.assignmentId;
   if (!value) {
-    return apiError(409, "New Quiz assignment identifier is unavailable", {
+    return apiError(409, serverMessage("server.admin.newQuizIdMissing"), {
       error_code: "ASSESSMENT_ID_UNAVAILABLE"
     });
   }
