@@ -1,3 +1,5 @@
+import { formatMessage } from "../../lib/i18n-format.js";
+import { t } from "../../lib/i18n.js";
 import { AlertCircle, Copy, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ExternalToolConfig } from "../../../shared/models.js";
@@ -39,7 +41,7 @@ export function CourseToolCopyDialog({
         );
         if (redirectForAuth(body) || cancelled) return;
         if (!body.success || !Array.isArray(body.courses)) {
-          setError(apiMessage(body, "Instructor courses could not be loaded."));
+          setError(apiMessage(body, t("instructor.instructorCoursesCouldNotBeLoaded")));
           return;
         }
         setCourses(
@@ -59,7 +61,7 @@ export function CourseToolCopyDialog({
         );
       } catch (loadError) {
         if (!cancelled) {
-          setError(errorMessage(loadError, "Instructor courses could not be loaded."));
+          setError(errorMessage(loadError, t("instructor.instructorCoursesCouldNotBeLoaded")));
         }
       } finally {
         if (!cancelled) {
@@ -104,7 +106,7 @@ export function CourseToolCopyDialog({
       );
       if (redirectForAuth(body)) return;
       if (!Array.isArray(body.copied) || !Array.isArray(body.alreadyPresent) || !Array.isArray(body.failed)) {
-        setError(apiMessage(body, "This exam tool could not be copied."));
+        setError(apiMessage(body, t("instructor.thisExamToolCouldNotBeCopied")));
         return;
       }
       setResult({
@@ -119,7 +121,7 @@ export function CourseToolCopyDialog({
         })
       });
     } catch (copyError) {
-      setError(errorMessage(copyError, "This exam tool could not be copied."));
+      setError(errorMessage(copyError, t("instructor.thisExamToolCouldNotBeCopied")));
     } finally {
       setCopying(false);
     }
@@ -138,16 +140,18 @@ export function CourseToolCopyDialog({
       >
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">Duplicate exam tool</span>
-            <h2 id="copy-tool-title">Copy {tool.label || "exam tool"}</h2>
+            <span className="section-kicker">{t("instructor.duplicateExamTool")}</span>
+            <h2 id="copy-tool-title">
+              {formatMessage("instructor.copyName", { name: tool.label || t("instructor.examTool") })}
+            </h2>
           </div>
           <button
             ref={closeButtonRef}
             className="icon-button"
             type="button"
             onClick={onClose}
-            title="Close duplicate exam tool"
-            aria-label="Close duplicate exam tool"
+            title={t("instructor.closeDuplicateExamTool")}
+            aria-label={t("instructor.closeDuplicateExamTool")}
           >
             <X size={17} />
           </button>
@@ -156,39 +160,45 @@ export function CourseToolCopyDialog({
           <div className="course-copy-result" aria-live="polite">
             <p>
               {copiedCount > 0
-                ? `Added to ${copiedCount} ${copiedCount === 1 ? "course" : "courses"}.`
-                : "No new copies were needed."}
+                ? copiedCount === 1
+                  ? formatMessage("instructor.addedToCountCourse", { count: copiedCount })
+                  : formatMessage("instructor.addedToCountCourses", { count: copiedCount })
+                : t("instructor.noNewCopiesWereNeeded")}
             </p>
             {existingCount > 0 && (
               <small>
-                Already up to date in {existingCount} {existingCount === 1 ? "course" : "courses"}.
+                {existingCount === 1
+                  ? formatMessage("instructor.alreadyUpToDateInCountCourse", { count: existingCount })
+                  : formatMessage("instructor.alreadyUpToDateInCountCourses", { count: existingCount })}
               </small>
             )}
             {failedCount > 0 && (
               <div className="notice error">
-                <AlertCircle size={17} /> Could not add this tool to {failedCount}{" "}
-                {failedCount === 1 ? "course" : "courses"}.
+                <AlertCircle size={17} />{" "}
+                {failedCount === 1
+                  ? formatMessage("instructor.couldNotAddThisToolToCount", { count: failedCount })
+                  : formatMessage("instructor.couldNotAddThisToolToCount2", { count: failedCount })}
                 {result.failed.some((course) => course.errorCode === "COURSE_TOOL_LIMIT")
-                  ? " Remove an existing tool in those courses, then try again."
-                  : " Try again in a moment."}
+                  ? t("instructor.removeAnExistingToolInThoseCourses")
+                  : t("instructor.tryAgainInAMoment")}
               </div>
             )}
           </div>
         ) : loading ? (
           <p className="empty-line" aria-live="polite">
-            Loading your instructor courses…
+            {t("instructor.loadingYourInstructorCourses")}
           </p>
         ) : (
           <div className="course-copy-picker">
             <div className="course-copy-picker-header">
               <div>
-                <strong>Choose destination courses</strong>
-                <small>Canvas verifies your instructor access again before the tool is added.</small>
+                <strong>{t("instructor.chooseDestinationCourses")}</strong>
+                <small>{t("instructor.canvasVerifiesYourInstructorAccessAgainBefore")}</small>
               </div>
               {courses.length > 0 && (
                 <label className="course-copy-select-all">
                   <input type="checkbox" checked={allSelected} onChange={toggleAllCourses} />
-                  <span>Select all</span>
+                  <span>{t("instructor.selectAll")}</span>
                 </label>
               )}
             </div>
@@ -209,7 +219,7 @@ export function CourseToolCopyDialog({
                 ))}
               </div>
             ) : (
-              <p className="empty-line">Canvas did not find another active course where you are a teacher.</p>
+              <p className="empty-line">{t("instructor.canvasDidNotFindAnotherActiveCourse")}</p>
             )}
           </div>
         )}
@@ -220,7 +230,7 @@ export function CourseToolCopyDialog({
         )}
         <footer className="dialog-actions">
           <button className="button secondary" type="button" onClick={onClose}>
-            {result ? "Done" : "Cancel"}
+            {result ? t("instructor.done") : t("common.cancel")}
           </button>
           {!result && (
             <button
@@ -230,7 +240,11 @@ export function CourseToolCopyDialog({
               onClick={() => void copy()}
             >
               <Copy size={16} />
-              {copying ? "Copying…" : `Duplicate to ${selectedCount} ${selectedCount === 1 ? "course" : "courses"}`}
+              {copying
+                ? t("instructor.copying")
+                : selectedCount === 1
+                  ? formatMessage("instructor.duplicateToCountCourse", { count: selectedCount })
+                  : formatMessage("instructor.duplicateToCountCourses", { count: selectedCount })}
             </button>
           )}
         </footer>

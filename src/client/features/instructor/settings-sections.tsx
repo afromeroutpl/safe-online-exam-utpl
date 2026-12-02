@@ -1,3 +1,4 @@
+import { t } from "../../lib/i18n.js";
 import { ChevronDown } from "lucide-react";
 import type { ExternalToolConfig, SebUrlRule } from "../../../shared/models.js";
 import { SEB_PASSWORD_MAX_LENGTH, SEB_PASSWORD_MIN_LENGTH } from "../../../shared/seb-password-policy.js";
@@ -68,7 +69,7 @@ export function SettingsSections({
   return (
     <div className="settings-stack">
       <section className="settings-section">
-        <SectionHeading title="Exam start password" />
+        <SectionHeading title={t("instructor.examStartPassword")} />
         <label className="toggle-row compact">
           <input
             type="checkbox"
@@ -76,11 +77,11 @@ export function SettingsSections({
             onChange={(event) => setStartPasswordOverride(event.target.checked)}
           />
           <span>
-            <strong>Set a quiz-specific start password</strong>
+            <strong>{t("instructor.setAQuizspecificStartPassword")}</strong>
             <small>
               {hasDefaultStartPassword
-                ? "Otherwise this quiz uses the course default."
-                : "Otherwise this quiz has no start password."}
+                ? t("instructor.otherwiseThisQuizUsesTheCourseDefault")
+                : t("instructor.otherwiseThisQuizHasNoStartPassword")}
             </small>
           </span>
         </label>
@@ -94,7 +95,9 @@ export function SettingsSections({
             aria-describedby={startPassword ? "quiz-start-password-requirements" : undefined}
             onChange={(event) => setStartPassword(event.target.value)}
             placeholder={
-              startPasswordOverride ? "Enter a replacement password, or leave blank to keep it" : "Using course default"
+              startPasswordOverride
+                ? t("instructor.enterAReplacementPasswordOrLeaveBlank")
+                : t("instructor.usingCourseDefault")
             }
             autoComplete="new-password"
             minLength={SEB_PASSWORD_MIN_LENGTH}
@@ -118,7 +121,7 @@ export function SettingsSections({
       </section>
 
       <section className="settings-section">
-        <SectionHeading title="Exit password" />
+        <SectionHeading title={t("seb.exitPassword")} />
         <label className="checkbox-row">
           <input
             type="checkbox"
@@ -126,11 +129,11 @@ export function SettingsSections({
             onChange={(event) => setPasswordOverride(event.target.checked)}
           />
           <span>
-            <strong>Use a different exit password for this quiz</strong>
+            <strong>{t("instructor.useADifferentExitPasswordForThis")}</strong>
             <small>
               {hasDefaultPassword
-                ? "Otherwise this quiz uses the course or managed server default."
-                : "A course, quiz, or managed server exit password is required while Safe Online Exam is enabled."}
+                ? t("instructor.otherwiseThisQuizUsesTheCourseOr")
+                : t("instructor.aCourseQuizOrManagedServerExit")}
             </small>
           </span>
         </label>
@@ -144,7 +147,9 @@ export function SettingsSections({
             aria-describedby={quitPassword ? "quiz-exit-password-requirements" : undefined}
             onChange={(event) => setQuitPassword(event.target.value)}
             placeholder={
-              passwordOverride ? "Enter a replacement password, or leave blank to keep it" : "Using course default"
+              passwordOverride
+                ? t("instructor.enterAReplacementPasswordOrLeaveBlank")
+                : t("instructor.usingCourseDefault")
             }
             autoComplete="new-password"
             minLength={SEB_PASSWORD_MIN_LENGTH}
@@ -170,15 +175,15 @@ export function SettingsSections({
       <details className="advanced-settings-disclosure">
         <summary>
           <span>
-            <strong>Advanced website access</strong>
-            <small>Use this only when an exam tool cannot cover the resource.</small>
+            <strong>{t("instructor.advancedWebsiteAccess")}</strong>
+            <small>{t("instructor.useThisOnlyWhenAnExamTool")}</small>
           </span>
           <ChevronDown size={18} aria-hidden="true" />
         </summary>
         <div className="advanced-settings-content">
           <SectionHeading
-            title="Allowed URLs"
-            actionLabel="Add URL"
+            title={t("instructor.allowedUrls")}
+            actionLabel={t("instructor.addUrl")}
             onAction={() => setUrlRules([...urlRules, newUrlRule()])}
           />
           <UrlRuleEditor rules={urlRules} onChange={setUrlRules} showValidationErrors={showUrlValidationErrors} />
@@ -186,14 +191,12 @@ export function SettingsSections({
       </details>
 
       <section className="settings-section">
-        <SectionHeading title="Exam tools" />
+        <SectionHeading title={t("instructor.examTools")} />
         <QuizToolSelector tools={courseTools} selectedIds={externalToolIds} onChange={setExternalToolIds} />
         <div className="quiz-only-tools">
           <div>
-            <strong>Tools for this quiz only</strong>
-            <small>
-              Add a tool here when it should not appear in the course catalog. Its URL policy applies only to this quiz.
-            </small>
+            <strong>{t("instructor.toolsForThisQuizOnly")}</strong>
+            <small>{t("instructor.addAToolHereWhenItShould")}</small>
           </div>
           <ToolEditor
             tools={quizOnlyTools}

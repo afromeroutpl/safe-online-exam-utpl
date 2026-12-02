@@ -1,3 +1,5 @@
+import { formatMessage } from "../../lib/i18n-format.js";
+import { t } from "../../lib/i18n.js";
 import { AlertCircle, ArrowLeft, Calculator, Check, Lock, Shield, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -39,10 +41,10 @@ export function InstructorSetupWizard({
   const [showPasswordValidationErrors, setShowPasswordValidationErrors] = useState(false);
   const [showToolValidationErrors, setShowToolValidationErrors] = useState(false);
   const steps: Array<{ id: InstructorSetupStep; label: string }> = [
-    { id: "welcome", label: "Welcome" },
-    { id: "security", label: "Exit password" },
-    { id: "tools", label: "Exam tools" },
-    { id: "enable", label: "First assessment" }
+    { id: "welcome", label: t("instructor.welcome") },
+    { id: "security", label: t("seb.exitPassword") },
+    { id: "tools", label: t("instructor.examTools") },
+    { id: "enable", label: t("instructor.firstAssessment") }
   ];
   const stepIndex = steps.findIndex((candidate) => candidate.id === step);
   const previousStep = stepIndex > 0 ? steps[stepIndex - 1].id : null;
@@ -58,7 +60,7 @@ export function InstructorSetupWizard({
       const passwordError = coursePasswordValidationMessage(draft, startPasswordEnabled, !hasExistingExitSecurity);
       setShowPasswordValidationErrors(!!passwordError);
       if (passwordError) {
-        setError("Review the highlighted password requirements before continuing.");
+        setError(t("instructor.reviewTheHighlightedPasswordRequirementsBeforeContinuing"));
         return false;
       }
     }
@@ -66,7 +68,7 @@ export function InstructorSetupWizard({
       const toolError = externalToolsValidationMessage(draft.externalTools);
       setShowToolValidationErrors(!!toolError);
       if (toolError) {
-        setError(`Review the exam tool settings before continuing. ${toolError}`);
+        setError(formatMessage("instructor.reviewTheExamToolSettingsBeforeContinuing", { error: toolError }));
         return false;
       }
     }
@@ -88,8 +90,8 @@ export function InstructorSetupWizard({
       setStep(passwordError ? "security" : toolError ? "tools" : "security");
       setError(
         passwordError
-          ? "Review the highlighted password requirements before finishing setup."
-          : `Review the exam tool settings. ${toolError}`
+          ? t("instructor.reviewTheHighlightedPasswordRequirementsBeforeFinishing")
+          : formatMessage("instructor.reviewTheExamToolSettingsError", { error: toolError || "" })
       );
       return;
     }
@@ -98,7 +100,7 @@ export function InstructorSetupWizard({
     try {
       await onComplete(draft);
     } catch (completeError) {
-      setError(errorMessage(completeError, "Course setup could not be completed."));
+      setError(errorMessage(completeError, t("instructor.courseSetupCouldNotBeCompleted")));
     } finally {
       setFinishing(false);
     }
@@ -106,24 +108,25 @@ export function InstructorSetupWizard({
 
   const content = {
     welcome: {
-      title: "Let’s get your course ready",
-      description:
-        "You will set one required exit password, choose any exam tools students need, then enable an assessment."
+      title: t("instructor.letsGetYourCourseReady"),
+      description: t("instructor.youWillSetOneRequiredExitPassword")
     },
     security: {
-      title: "Set your course exit password",
-      description: "Students need this password to leave a Safe Online Exam session."
+      title: t("instructor.setYourCourseExitPassword"),
+      description: t("instructor.studentsNeedThisPasswordToLeaveA")
     },
     tools: {
-      title: "Choose course exam tools",
-      description: "Add the approved tools students need during an assessment. You can skip this if they need none."
+      title: t("instructor.chooseCourseExamTools"),
+      description: t("instructor.addTheApprovedToolsStudentsNeedDuring")
     },
     enable: {
-      title: "Enable the first assessment",
+      title: t("instructor.enableTheFirstAssessment"),
       description:
         enabledAssessmentCount > 0
-          ? `${enabledAssessmentCount} assessment${enabledAssessmentCount === 1 ? " is" : "s are"} already enabled. Finish this guide, then use the course list whenever you need to adjust one.`
-          : "Finish this guide, then choose an assessment from the course list to enable Safe Online Exam."
+          ? enabledAssessmentCount === 1
+            ? formatMessage("instructor.countAssessmentIsAlreadyEnabledFinishThis", { count: enabledAssessmentCount })
+            : formatMessage("instructor.countAssessmentsAreAlreadyEnabledFinishThis", { count: enabledAssessmentCount })
+          : t("instructor.finishThisGuideThenChooseAnAssessment")
     }
   }[step];
 
@@ -139,16 +142,16 @@ export function InstructorSetupWizard({
       >
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">Guided course setup</span>
-            <h2 id="setup-wizard-title">Set up Safe Online Exam</h2>
+            <span className="section-kicker">{t("instructor.guidedCourseSetup")}</span>
+            <h2 id="setup-wizard-title">{t("instructor.setUpSafeOnlineExam")}</h2>
           </div>
           {!required && (
             <button
               className="icon-button"
               type="button"
               onClick={onClose}
-              title="Close setup"
-              aria-label="Close setup"
+              title={t("instructor.closeSetup")}
+              aria-label={t("instructor.closeSetup")}
             >
               <X size={17} />
             </button>
@@ -156,10 +159,10 @@ export function InstructorSetupWizard({
         </header>
         <p className="setup-wizard-course">
           {required
-            ? `${courseName} is connected to Canvas. Complete the required course policy before managing assessments.`
-            : `${courseName} is connected to Canvas. Review these steps, then manage future changes from Settings.`}
+            ? formatMessage("instructor.nameIsConnectedToCanvasCompleteThe", { name: courseName })
+            : formatMessage("instructor.nameIsConnectedToCanvasReviewThese", { name: courseName })}
         </p>
-        <ol className="setup-wizard-progress" aria-label="Course setup progress">
+        <ol className="setup-wizard-progress" aria-label={t("instructor.courseSetupProgress")}>
           {steps.map((candidate, index) => (
             <li className={clsx(index === stepIndex && "active", index < stepIndex && "complete")} key={candidate.id}>
               <button
@@ -178,24 +181,24 @@ export function InstructorSetupWizard({
         </ol>
         <section className="setup-wizard-body" aria-live="polite">
           <span className="section-kicker">
-            Step {stepIndex + 1} of {steps.length}
+            {formatMessage("instructor.stepStepOfTotal", { step: stepIndex + 1, total: steps.length })}
           </span>
           <h3>{content.title}</h3>
           <p>{content.description}</p>
           {step === "welcome" && (
-            <div className="setup-wizard-welcome" aria-label="What you will set up">
+            <div className="setup-wizard-welcome" aria-label={t("instructor.whatYouWillSetUp")}>
               <div>
                 <Shield size={18} />
                 <span>
-                  <strong>Exit password</strong>
-                  <small>Required before an assessment can be enabled.</small>
+                  <strong>{t("seb.exitPassword")}</strong>
+                  <small>{t("instructor.requiredBeforeAnAssessmentCanBeEnabled")}</small>
                 </span>
               </div>
               <div>
                 <Calculator size={18} />
                 <span>
-                  <strong>Exam tools</strong>
-                  <small>Optional tools students can use during the assessment.</small>
+                  <strong>{t("instructor.examTools")}</strong>
+                  <small>{t("instructor.optionalToolsStudentsCanUseDuringThe")}</small>
                 </span>
               </div>
             </div>
@@ -214,14 +217,12 @@ export function InstructorSetupWizard({
               />
             </div>
           )}
-          <p className="setup-wizard-reassurance">
-            You can always change these later in Course Settings or for an individual quiz.
-          </p>
+          <p className="setup-wizard-reassurance">{t("instructor.youCanAlwaysChangeTheseLaterIn")}</p>
         </section>
         <footer className="dialog-actions setup-wizard-actions">
           {!required && (
             <button className="button secondary" type="button" onClick={onClose}>
-              Finish later
+              {t("instructor.finishLater")}
             </button>
           )}
           {previousStep && (
@@ -233,16 +234,16 @@ export function InstructorSetupWizard({
                 setStep(previousStep);
               }}
             >
-              <ArrowLeft size={16} /> Back
+              <ArrowLeft size={16} /> {t("instructor.back")}
             </button>
           )}
           {step === "enable" ? (
             <button className="button primary" type="button" disabled={finishing} onClick={() => void finish()}>
-              <Check size={16} /> {finishing ? "Saving…" : "Save and finish"}
+              <Check size={16} /> {finishing ? t("admin.saving") : t("instructor.saveAndFinish")}
             </button>
           ) : nextStep ? (
             <button className="button primary" type="button" onClick={advance}>
-              {step === "security" ? <Lock size={16} /> : <Check size={16} />} Continue
+              {step === "security" ? <Lock size={16} /> : <Check size={16} />} {t("instructor.continue")}
             </button>
           ) : null}
         </footer>

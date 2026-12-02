@@ -1,3 +1,5 @@
+import { formatMessage } from "../../lib/i18n-format.js";
+import { t } from "../../lib/i18n.js";
 import { Calculator, ChevronDown, Copy, PlayCircle, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import clsx from "clsx";
@@ -42,8 +44,8 @@ export function UrlRuleEditor({
               disabled={disabled}
               onChange={(event) => update(rule.id, { match: event.target.value as SebUrlRuleMatch })}
             >
-              <option value="domain">Any URL on domain</option>
-              <option value="exact">Exact URL</option>
+              <option value="domain">{t("tools.anyUrlOnDomain")}</option>
+              <option value="exact">{t("tools.exactUrl")}</option>
             </select>
             <div className="rule-value-field">
               <input
@@ -60,14 +62,14 @@ export function UrlRuleEditor({
               type="button"
               disabled={disabled}
               onClick={() => onChange(rules.filter((entry) => entry.id !== rule.id))}
-              title="Remove URL"
+              title={t("tools.removeUrl")}
             >
               <Trash2 size={16} />
             </button>
           </div>
         );
       })}
-      {rules.length === 0 && <p className="empty-line">No extra URLs configured.</p>}
+      {rules.length === 0 && <p className="empty-line">{t("tools.noExtraUrlsConfigured")}</p>}
     </div>
   );
 }
@@ -108,16 +110,13 @@ export function ToolEditor({
   return (
     <div className="tool-list">
       <div className="tool-list-intro">
-        <p>
-          Add the page students should open, then list only the extra pages or files that tool needs in Safe Exam
-          Browser.
-        </p>
+        <p>{t("tools.addThePageStudentsShouldOpenThen")}</p>
         <div className="tool-list-actions">
           <button className="button secondary small" type="button" disabled={disabled} onClick={addTool}>
-            <Plus size={14} /> Add tool
+            <Plus size={14} /> {t("tools.addTool")}
           </button>
           <button className="button secondary small" type="button" disabled={disabled} onClick={addYoutubeVideo}>
-            <PlayCircle size={14} /> Add YouTube video
+            <PlayCircle size={14} /> {t("tools.addYoutubeVideo")}
           </button>
         </div>
       </div>
@@ -141,8 +140,8 @@ export function ToolEditor({
                 />
                 <span className="tool-icon">{youtubeVideo ? <PlayCircle size={16} /> : <Calculator size={16} />}</span>
                 <span>
-                  <strong>{tool.label || "New custom tool"}</strong>
-                  <small>{tool.enabled ? "Enabled by default" : "Disabled by default"}</small>
+                  <strong>{tool.label || t("tools.newCustomTool")}</strong>
+                  <small>{tool.enabled ? t("tools.enabledByDefault") : t("tools.disabledByDefault")}</small>
                 </span>
               </label>
               <div className="tool-card-summary-actions">
@@ -150,12 +149,12 @@ export function ToolEditor({
                   className={clsx("tool-badge", tool.managedByAdmin ? "school" : tool.preset ? "preset" : "custom")}
                 >
                   {tool.managedByAdmin
-                    ? "School preset"
+                    ? t("tools.schoolPreset")
                     : youtubeVideo
-                      ? "Video"
+                      ? t("tools.video")
                       : tool.preset
-                        ? "Preloaded"
-                        : "Custom"}
+                        ? t("tools.preloaded")
+                        : t("tools.custom")}
                 </span>
                 <small className="tool-access-summary">{toolAccessSummary(tool)}</small>
                 <button
@@ -165,7 +164,8 @@ export function ToolEditor({
                   aria-controls={detailId}
                   onClick={() => toggleExpanded(tool.id)}
                 >
-                  {expanded ? "Close" : tool.managedByAdmin ? "View" : "Edit"} <ChevronDown size={16} />
+                  {expanded ? t("common.close") : tool.managedByAdmin ? t("tools.view") : t("common.edit")}{" "}
+                  <ChevronDown size={16} />
                 </button>
               </div>
             </header>
@@ -174,27 +174,25 @@ export function ToolEditor({
               <div className="tool-card-details" id={detailId}>
                 <div className="tool-custom-fields">
                   <label>
-                    Name
+                    {t("tools.name")}
                     <input
                       value={tool.label}
                       disabled={definitionLocked}
                       onChange={(event) => update(tool.id, { label: event.target.value })}
-                      placeholder="Tool name"
+                      placeholder={t("tools.toolName")}
                     />
                   </label>
                   <label>
-                    {youtubeVideo ? "YouTube video link" : "Start page"}
+                    {youtubeVideo ? t("admin.videoLink") : t("admin.startPage")}
                     <input
                       value={tool.url}
                       disabled={definitionLocked}
                       aria-invalid={!!startUrlError}
                       onChange={(event) => update(tool.id, { url: event.target.value })}
-                      placeholder={youtubeVideo ? "Paste a YouTube link" : "https://example.edu/tool"}
+                      placeholder={youtubeVideo ? t("admin.pasteVideo") : "https://example.edu/tool"}
                     />
                     <small>
-                      {youtubeVideo
-                        ? "Paste a watch, share, Shorts, or embed link. Students can play this video, but cannot sign in or browse YouTube."
-                        : "This is the page students open. It is allowed exactly as entered."}
+                      {youtubeVideo ? t("tools.pasteAWatchShareShortsOrEmbed") : t("tools.thisIsThePageStudentsOpenIt")}
                     </small>
                     {startUrlError && <small className="field-error">{startUrlError}</small>}
                   </label>
@@ -203,25 +201,21 @@ export function ToolEditor({
                 {youtubeVideo ? (
                   <section className="tool-access-list youtube-video-policy">
                     <div>
-                      <strong>Video-only access</strong>
-                      <small>
-                        The secure browser permits only the embedded player, its video stream, and its thumbnails.
-                      </small>
+                      <strong>{t("tools.videoonlyAccess")}</strong>
+                      <small>{t("tools.theSecureBrowserPermitsOnlyTheEmbedded")}</small>
                     </div>
                     <p className="tool-launch-url">
-                      <span>Video player</span>
-                      <code>{normalizeYouTubeVideoUrl(tool.url) || "Paste a valid YouTube video link"}</code>
+                      <span>{t("admin.videoPlayer")}</span>
+                      <code>{normalizeYouTubeVideoUrl(tool.url) || t("tools.pasteAValidYoutubeVideoLink")}</code>
                     </p>
-                    <p className="tool-blocked-note">
-                      Private, age-restricted, or sign-in-required videos will not work during an exam.
-                    </p>
+                    <p className="tool-blocked-note">{t("tools.privateAgerestrictedOrSigninrequiredVideosWillNot")}</p>
                   </section>
                 ) : (
                   <section className="tool-access-list">
                     <div className="tool-access-heading">
                       <div>
-                        <strong>Extra pages students can use</strong>
-                        <small>Add a page, file, or website only when this tool needs it after opening.</small>
+                        <strong>{t("admin.extraPages")}</strong>
+                        <small>{t("admin.extraPagesHelp")}</small>
                       </div>
                       <button
                         className="button secondary small"
@@ -233,12 +227,12 @@ export function ToolEditor({
                           })
                         }
                       >
-                        <Plus size={14} /> Add location
+                        <Plus size={14} /> {t("admin.addLocation")}
                       </button>
                     </div>
                     <p className="tool-launch-url">
-                      <span>Start page</span>
-                      <code>{tool.url || "Add a secure https:// address"}</code>
+                      <span>{t("admin.startPage")}</span>
+                      <code>{tool.url || t("admin.secureAddress")}</code>
                     </p>
                     {(tool.allowedRules || []).map((rule) => (
                       <ToolAccessRuleEditor
@@ -262,12 +256,12 @@ export function ToolEditor({
                       />
                     ))}
                     {(tool.allowedRules || []).length === 0 && (
-                      <p className="empty-line">No additional resource paths.</p>
+                      <p className="empty-line">{t("tools.noAdditionalResourcePaths")}</p>
                     )}
                     <p className="tool-blocked-note">
                       {tool.managedByAdmin
-                        ? "This definition is managed by your Canvas administrator. You can enable or disable it for the course."
-                        : "Anything not listed here is blocked, including unrelated pages and other websites."}
+                        ? t("tools.thisDefinitionIsManagedByYourCanvas")
+                        : t("tools.anythingNotListedHereIsBlockedIncluding")}
                     </p>
                   </section>
                 )}
@@ -281,12 +275,12 @@ export function ToolEditor({
                         type="button"
                         title={
                           copyableToolIds?.has(tool.id)
-                            ? "Duplicate this tool in other instructor courses"
-                            : "Save course defaults before duplicating a new or edited tool"
+                            ? t("tools.duplicateThisToolInOtherInstructorCourses")
+                            : t("tools.saveCourseDefaultsBeforeDuplicatingANew")
                         }
                         onClick={() => onCopyTool(tool)}
                       >
-                        <Copy size={14} /> Duplicate to courses
+                        <Copy size={14} /> {t("tools.duplicateToCourses")}
                       </button>
                     )}
                     <button
@@ -295,7 +289,7 @@ export function ToolEditor({
                       type="button"
                       onClick={() => onChange(tools.filter((entry) => entry.id !== tool.id))}
                     >
-                      <Trash2 size={14} /> Remove tool
+                      <Trash2 size={14} /> {t("tools.removeTool")}
                     </button>
                   </footer>
                 )}
@@ -304,7 +298,7 @@ export function ToolEditor({
           </article>
         );
       })}
-      {tools.length === 0 && <p className="empty-line">No tools configured.</p>}
+      {tools.length === 0 && <p className="empty-line">{t("tools.noToolsConfigured")}</p>}
     </div>
   );
 }
@@ -332,7 +326,7 @@ export function ToolAccessRuleEditor({
   };
 
   const changeValue = (value: string) => onChange({ value });
-  const addressLabel = rule.match === "domain" ? "Website address" : "Address to allow";
+  const addressLabel = rule.match === "domain" ? t("tools.websiteAddress") : t("tools.addressToAllow");
   const addressPlaceholder =
     rule.match === "domain"
       ? "example.edu"
@@ -345,7 +339,7 @@ export function ToolAccessRuleEditor({
 
   return (
     <fieldset className={clsx("tool-access-rule", rule.match === "domain" && "broad")}>
-      <legend>What should students be able to open?</legend>
+      <legend>{t("tools.whatShouldStudentsBeAbleToOpen")}</legend>
       <div className="tool-access-scope-options">
         <label className={clsx("tool-access-scope", rule.match === "exact" && "selected")}>
           <input
@@ -356,8 +350,8 @@ export function ToolAccessRuleEditor({
             onChange={() => changeMatch("exact")}
           />
           <span>
-            <strong>This one page or file</strong>
-            <small>One specific link</small>
+            <strong>{t("tools.thisOnePageOrFile")}</strong>
+            <small>{t("tools.oneSpecificLink")}</small>
           </span>
         </label>
         <label className={clsx("tool-access-scope", rule.match === "path" && "selected")}>
@@ -369,8 +363,8 @@ export function ToolAccessRuleEditor({
             onChange={() => changeMatch("path")}
           />
           <span>
-            <strong>This address and related links</strong>
-            <small>Anything under one web address</small>
+            <strong>{t("tools.thisAddressAndRelatedLinks")}</strong>
+            <small>{t("tools.anythingUnderOneWebAddress")}</small>
           </span>
         </label>
         <label className={clsx("tool-access-scope", rule.match === "domain" && "selected", "broad")}>
@@ -382,8 +376,8 @@ export function ToolAccessRuleEditor({
             onChange={() => changeMatch("domain")}
           />
           <span>
-            <strong>This whole website</strong>
-            <small>Use only when one link is not enough</small>
+            <strong>{t("tools.thisWholeWebsite")}</strong>
+            <small>{t("tools.useOnlyWhenOneLinkIsNot")}</small>
           </span>
         </label>
       </div>
@@ -403,8 +397,8 @@ export function ToolAccessRuleEditor({
             className="icon-button"
             type="button"
             onClick={onRemove}
-            title="Remove this location"
-            aria-label="Remove this location"
+            title={t("tools.removeThisLocation")}
+            aria-label={t("tools.removeThisLocation")}
           >
             <Trash2 size={16} />
           </button>
@@ -414,8 +408,8 @@ export function ToolAccessRuleEditor({
       <p className="tool-access-preview">{toolAccessPreview(rule)}</p>
       {externalHost && (
         <p className="tool-access-external-note" role="status">
-          This is hosted by <strong>{externalHost}</strong>, not the start page’s website. Students will be able to open
-          it during the exam.
+          {t("tools.thisIsHostedBy")} <strong>{externalHost}</strong>
+          {t("tools.notTheStartPagesWebsiteStudentsWill")}
         </p>
       )}
       {rule.match === "domain" && (
@@ -426,7 +420,7 @@ export function ToolAccessRuleEditor({
             disabled={disabled}
             onChange={(event) => onChange({ broadDomainConfirmed: event.target.checked })}
           />
-          <span>I understand this lets students open any HTTPS page on this website during the exam.</span>
+          <span>{t("tools.iUnderstandThisLetsStudentsOpenAny")}</span>
         </label>
       )}
     </fieldset>
@@ -440,35 +434,35 @@ function displayToolAccessValue(rule: ExternalToolAccessRule): string {
 function urlRuleValidationMessage(rule: SebUrlRule, required = false): string | null {
   const value = rule.value.trim();
   if (!value) {
-    return required ? "Enter the website or exact page students may open." : null;
+    return required ? t("tools.enterTheWebsiteOrExactPageStudents") : null;
   }
   if (rule.match === "regex" || value.includes("*")) {
-    return "Use a concrete website or exact HTTPS page without wildcards or regular expressions.";
+    return t("tools.useAConcreteWebsiteOrExactHttps");
   }
   if (rule.match === "exact") {
     try {
       const parsed = new URL(value);
       if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
-        return "Use a complete HTTPS address without a username, password, or port.";
+        return t("tools.useACompleteHttpsAddressWithoutA");
       }
     } catch {
-      return "Enter a complete HTTPS address, such as https://example.edu/resource.";
+      return t("tools.enterACompleteHttpsAddressSuchAs");
     }
   }
   if (rule.match === "domain" && (value.includes("://") || value.includes("/") || value.includes(":"))) {
-    return "Enter only a concrete hostname, such as example.edu.";
+    return t("tools.enterOnlyAConcreteHostnameSuchAs");
   }
   return normalizeUrlRules([rule]).length === 1
     ? null
     : rule.match === "domain"
-      ? "Enter a concrete public hostname, such as example.edu."
-      : "Enter a complete HTTPS address, such as https://example.edu/resource.";
+      ? t("tools.enterAConcretePublicHostnameSuchAs")
+      : t("tools.enterACompleteHttpsAddressSuchAs");
 }
 
 export function urlRulesValidationMessage(rules: SebUrlRule[]): string | null {
   for (const [index, rule] of rules.entries()) {
     const error = urlRuleValidationMessage(rule, true);
-    if (error) return `Allowed website ${index + 1}: ${error}`;
+    if (error) return formatMessage("tools.allowedWebsiteIndexError", { index: index + 1, error });
   }
   return null;
 }
@@ -476,19 +470,19 @@ export function urlRulesValidationMessage(rules: SebUrlRule[]): string | null {
 export function toolStartUrlValidationMessage(value: string, required = false): string | null {
   const trimmed = value.trim();
   if (!trimmed) {
-    return required ? "Enter the HTTPS page students should open." : null;
+    return required ? t("tools.enterTheHttpsPageStudentsShouldOpen") : null;
   }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
-      return "Use a complete HTTPS address without a username, password, or port.";
+      return t("tools.useACompleteHttpsAddressWithoutA");
     }
     if (isYouTubeUrl(value)) {
-      return "Use “Add YouTube video” for a video instead of adding a general YouTube page.";
+      return t("tools.useAddYoutubeVideoForAVideo");
     }
     return null;
   } catch {
-    return "Enter a complete HTTPS address, such as https://example.edu/tool.";
+    return t("tools.enterACompleteHttpsAddressSuchAs2");
   }
 }
 
@@ -498,45 +492,43 @@ export function isYouTubeVideoDefinition(tool: Pick<ExternalToolConfig, "preset"
 
 export function youtubeVideoValidationMessage(value: string, required = false): string | null {
   if (!value.trim()) {
-    return required ? "Paste a YouTube watch, share, Shorts, or embed link." : null;
+    return required ? t("tools.pasteAYoutubeWatchShareShortsOr") : null;
   }
-  return normalizeYouTubeVideoUrl(value)
-    ? null
-    : "Use one YouTube video link, such as https://youtu.be/VIDEO_ID or https://www.youtube.com/watch?v=VIDEO_ID.";
+  return normalizeYouTubeVideoUrl(value) ? null : t("tools.useOneYoutubeVideoLinkSuchAs");
 }
 
 function toolAccessValidationMessage(rule: ExternalToolAccessRule, required = false): string | null {
   const value = displayToolAccessValue(rule).trim();
   if (!value) {
-    return required ? "Enter the page, file, or website students may use." : null;
+    return required ? t("tools.enterThePageFileOrWebsiteStudents") : null;
   }
   try {
     const candidate = rule.match === "domain" && !value.includes("://") ? `https://${value}` : value;
     const parsed = new URL(candidate);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
-      return "Use a complete HTTPS address without a username, password, or port.";
+      return t("tools.useACompleteHttpsAddressWithoutA");
     }
     if (isYouTubeUrl(value)) {
-      return "Use “Add YouTube video” for a video instead of adding it as an extra location.";
+      return t("tools.useAddYoutubeVideoForAVideo2");
     }
     if (rule.match === "path" && (parsed.pathname === "/" || parsed.search || parsed.hash)) {
-      return "Choose a specific address below the website, such as https://example.edu/help.";
+      return t("tools.chooseASpecificAddressBelowTheWebsite");
     }
     if (rule.match === "domain" && (parsed.pathname !== "/" || parsed.search || parsed.hash)) {
-      return "For a whole website, enter only its address, such as example.edu.";
+      return t("tools.forAWholeWebsiteEnterOnlyIts");
     }
     if (rule.match === "domain" && rule.broadDomainConfirmed !== true) {
-      return "Confirm that students may use this whole website during the exam.";
+      return t("tools.confirmThatStudentsMayUseThisWhole");
     }
     return null;
   } catch {
-    return "Enter a complete HTTPS address, such as https://example.edu/page.";
+    return t("tools.enterACompleteHttpsAddressSuchAs3");
   }
 }
 
 export function externalToolsValidationMessage(tools: ExternalToolConfig[]): string | null {
   for (const tool of tools) {
-    const label = tool.label.trim() || "This tool";
+    const label = tool.label.trim() || t("tools.thisTool");
     const startError = isYouTubeVideoDefinition(tool)
       ? youtubeVideoValidationMessage(tool.url, true)
       : toolStartUrlValidationMessage(tool.url, true);
@@ -554,14 +546,14 @@ export function externalToolsValidationMessage(tools: ExternalToolConfig[]): str
 }
 
 function toolAccessPreview(rule: ExternalToolAccessRule): string {
-  const value = displayToolAccessValue(rule).trim() || "the address above";
+  const value = displayToolAccessValue(rule).trim() || t("tools.theAddressAbove");
   if (rule.match === "exact") {
-    return `Students can open only ${value}.`;
+    return formatMessage("tools.studentsCanOpenOnlyValue", { value });
   }
   if (rule.match === "path") {
-    return `Students can open ${value} and links below that address.`;
+    return formatMessage("tools.studentsCanOpenValueAndLinksBelow", { value });
   }
-  return `Students can open any HTTPS page on ${value}.`;
+  return formatMessage("tools.studentsCanOpenAnyHttpsPageOn", { value });
 }
 
 function externalResourceHost(rule: ExternalToolAccessRule, startUrl: string): string | null {
@@ -582,10 +574,14 @@ function externalResourceHost(rule: ExternalToolAccessRule, startUrl: string): s
 
 function toolAccessSummary(tool: ExternalToolConfig): string {
   if (isYouTubeVideoTool(tool)) {
-    return "One public video";
+    return t("tools.onePublicVideo");
   }
   const count = tool.allowedRules?.length || 0;
-  return count === 0 ? "Start page only" : `${count} additional location${count === 1 ? "" : "s"}`;
+  return count === 0
+    ? t("tools.startPageOnly")
+    : count === 1
+      ? formatMessage("tools.countAdditionalLocation", { count })
+      : formatMessage("tools.countAdditionalLocations", { count });
 }
 
 export function QuizToolSelector({
@@ -611,12 +607,12 @@ export function QuizToolSelector({
       <div className="quiz-tool-selector-copy">
         <p>
           {selectedIds === null
-            ? "This quiz uses the course defaults. Check a box to make a quiz-specific selection."
-            : "This quiz has its own tool selection. Only checked tools will be included in its Safe Online Exam configuration."}
+            ? t("tools.thisQuizUsesTheCourseDefaultsCheck")
+            : t("tools.thisQuizHasItsOwnToolSelection")}
         </p>
         {selectedIds !== null && (
           <button className="button secondary small" type="button" onClick={() => onChange(null)}>
-            Reset to course defaults
+            {t("tools.resetToCourseDefaults")}
           </button>
         )}
       </div>
@@ -633,8 +629,8 @@ export function QuizToolSelector({
               <small>
                 {selectedIds === null
                   ? tool.enabled
-                    ? "Course default: enabled"
-                    : "Course default: disabled"
+                    ? t("tools.courseDefaultEnabled")
+                    : t("tools.courseDefaultDisabled")
                   : tool.url}
               </small>
             </span>

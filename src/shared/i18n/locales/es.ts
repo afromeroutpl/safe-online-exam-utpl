@@ -294,5 +294,303 @@ export const es = {
   "admin.videoPlayer": "Reproductor de video",
   "admin.videoRestriction": "Solo están disponibles este video público y los recursos que necesita el reproductor.",
   "admin.workingTree": "árbol de trabajo {hash}",
-  "admin.youtubeVideo": "Video de YouTube"
+  "admin.youtubeVideo": "Video de YouTube",
+  "instructor.setAnExitPasswordInSettingsBefore":
+    "Establece una contraseña de salida en Configuración antes de habilitar Safe Online Exam.",
+  "instructor.theSafeOnlineExamSettingCouldNot": "No se pudo actualizar la configuración de Safe Online Exam.",
+  "instructor.safeOnlineExamDisabled": "Se deshabilitó Safe Online Exam.",
+  "instructor.safeOnlineExamEnabled": "Se habilitó Safe Online Exam.",
+  "instructor.safeOnlineExamConfiguredPublishAndCheck":
+    "Safe Online Exam está configurado. Publica y verifica el estado en Canvas antes de que los estudiantes comiencen.",
+  "instructor.couldNotRefreshCanvasContent": "No se pudo sincronizar el contenido de Canvas.",
+  "instructor.courseDefaultsSaved": "Se guardó la configuración predeterminada del curso.",
+  "instructor.courseSetupCompleteYouCanNowEnable":
+    "Configuración del curso completada. Ya puedes habilitar tu primera evaluación.",
+  "instructor.total": "Total",
+  "instructor.configured": "Configuradas",
+  "instructor.refreshCanvasContent": "Sincronizar contenido de Canvas",
+  "instructor.settings": "Configuración",
+  "instructor.searchQuizzes": "Buscar cuestionarios",
+  "instructor.setAnExitPasswordInCourseDefaults":
+    "Establece una contraseña de salida en la configuración predeterminada del curso antes de habilitar Safe Online Exam para estos cuestionarios.",
+  "instructor.canvasContent": "Contenido de Canvas",
+  "instructor.openInCanvas": "Abrir en Canvas",
+  "instructor.quizSettings": "Configuración del cuestionario",
+  "instructor.disableSafeOnlineExam": "Deshabilitar Safe Online Exam",
+  "instructor.setAnExitPasswordInCourseDefaults2":
+    "Establece una contraseña de salida en la configuración predeterminada del curso antes de habilitar Safe Online Exam",
+  "instructor.noQuizzesInThisCourse": "No hay cuestionarios en este curso",
+  "instructor.noQuizzesFound": "No se encontraron cuestionarios",
+  "instructor.tryADifferentSearch": "Prueba con otra búsqueda.",
+  "instructor.quizSettingsSaved": "Se guardó la configuración del cuestionario.",
+  "instructor.quizResetToCourseDefaults":
+    "Se restableció la configuración predeterminada del curso para el cuestionario.",
+  "instructor.needsReview": "Requiere revisión",
+  "instructor.needsRefresh": "Requiere sincronización",
+  "instructor.configuredPublishInCanvas": "Configurado — publicar en Canvas",
+  "instructor.configuredNotOpenYet": "Configurado — aún no está abierto",
+  "instructor.loadingAssessmentSettings": "Cargando configuración de la evaluación",
+  "instructor.loadingAssessmentSettings2": "Cargando configuración de la evaluación…",
+  "instructor.welcome": "Bienvenida",
+  "instructor.examTools": "Herramientas de evaluación",
+  "instructor.firstAssessment": "Primera evaluación",
+  "instructor.reviewTheHighlightedPasswordRequirementsBeforeContinuing":
+    "Revisa los requisitos de contraseña destacados antes de continuar.",
+  "instructor.reviewTheHighlightedPasswordRequirementsBeforeFinishing":
+    "Revisa los requisitos de contraseña destacados antes de finalizar la configuración.",
+  "instructor.courseSetupCouldNotBeCompleted": "No se pudo completar la configuración del curso.",
+  "instructor.letsGetYourCourseReady": "Preparemos tu curso",
+  "instructor.youWillSetOneRequiredExitPassword":
+    "Establece una contraseña de salida obligatoria, selecciona las herramientas que necesiten los estudiantes y habilita una evaluación.",
+  "instructor.setYourCourseExitPassword": "Establece la contraseña de salida del curso",
+  "instructor.studentsNeedThisPasswordToLeaveA":
+    "Los estudiantes necesitan esta contraseña para salir de una sesión de Safe Online Exam.",
+  "instructor.chooseCourseExamTools": "Selecciona las herramientas de evaluación del curso",
+  "instructor.addTheApprovedToolsStudentsNeedDuring":
+    "Agrega las herramientas autorizadas que necesiten los estudiantes durante la evaluación. Puedes omitir este paso si no necesitan ninguna.",
+  "instructor.enableTheFirstAssessment": "Habilita la primera evaluación",
+  "instructor.finishThisGuideThenChooseAnAssessment":
+    "Finaliza esta guía y selecciona una evaluación de la lista del curso para habilitar Safe Online Exam.",
+  "instructor.guidedCourseSetup": "Configuración guiada del curso",
+  "instructor.setUpSafeOnlineExam": "Configurar Safe Online Exam",
+  "instructor.closeSetup": "Cerrar configuración",
+  "instructor.courseSetupProgress": "Progreso de configuración del curso",
+  "instructor.whatYouWillSetUp": "Elementos que configurarás",
+  "instructor.requiredBeforeAnAssessmentCanBeEnabled": "Obligatoria antes de habilitar una evaluación.",
+  "instructor.optionalToolsStudentsCanUseDuringThe":
+    "Herramientas opcionales que los estudiantes pueden usar durante la evaluación.",
+  "instructor.youCanAlwaysChangeTheseLaterIn":
+    "Puedes modificar estas opciones más adelante en la configuración del curso o de cada cuestionario.",
+  "instructor.finishLater": "Finalizar más tarde",
+  "instructor.back": "Atrás",
+  "instructor.saveAndFinish": "Guardar y finalizar",
+  "instructor.continue": "Continuar",
+  "instructor.examStartPassword": "Contraseña de inicio de la evaluación",
+  "instructor.setAQuizspecificStartPassword": "Establecer una contraseña de inicio específica para este cuestionario",
+  "instructor.otherwiseThisQuizUsesTheCourseDefault":
+    "De lo contrario, se utiliza la configuración predeterminada del curso.",
+  "instructor.otherwiseThisQuizHasNoStartPassword": "De lo contrario, el cuestionario no tendrá contraseña de inicio.",
+  "instructor.enterAReplacementPasswordOrLeaveBlank":
+    "Ingresa una nueva contraseña o deja el campo vacío para conservar la actual",
+  "instructor.usingCourseDefault": "Usando la configuración predeterminada del curso",
+  "instructor.useADifferentExitPasswordForThis": "Usar una contraseña de salida diferente para este cuestionario",
+  "instructor.otherwiseThisQuizUsesTheCourseOr":
+    "De lo contrario, se utiliza la contraseña predeterminada del curso o del servidor.",
+  "instructor.aCourseQuizOrManagedServerExit":
+    "Se requiere una contraseña de salida del curso, del cuestionario o administrada por el servidor mientras Safe Online Exam esté habilitado.",
+  "instructor.advancedWebsiteAccess": "Acceso avanzado a sitios web",
+  "instructor.useThisOnlyWhenAnExamTool":
+    "Utiliza esta opción solo cuando una herramienta de evaluación no permita acceder al recurso.",
+  "instructor.allowedUrls": "URL permitidas",
+  "instructor.addUrl": "Agregar URL",
+  "instructor.toolsForThisQuizOnly": "Herramientas exclusivas de este cuestionario",
+  "instructor.addAToolHereWhenItShould":
+    "Agrega aquí una herramienta que no deba aparecer en el catálogo del curso. Su política de URL se aplica únicamente a este cuestionario.",
+  "instructor.reviewTheHighlightedQuizPasswordRequirementsBefore":
+    "Revisa los requisitos de contraseña del cuestionario destacados antes de guardar.",
+  "instructor.safeOnlineExamSettingsCouldNotBe": "No se pudo guardar la configuración de Safe Online Exam.",
+  "instructor.couldNotResetQuizDefaults": "No se pudo restablecer la configuración del cuestionario.",
+  "instructor.closeSettings": "Cerrar configuración",
+  "instructor.resetToDefaults": "Restablecer valores predeterminados",
+  "instructor.saveSettings": "Guardar configuración",
+  "instructor.savedPasswordsCouldNotBeRevealed": "No se pudieron consultar las contraseñas guardadas.",
+  "instructor.savedPasswords": "Contraseñas guardadas",
+  "instructor.instructoronlyRevealedValuesHideAutomaticallyAfter30":
+    "Solo para docentes. Los valores consultados se ocultan automáticamente después de 30 segundos.",
+  "instructor.revealing": "Consultando…",
+  "instructor.revealSavedPasswords": "Consultar contraseñas guardadas",
+  "instructor.start": "Inicio",
+  "instructor.exit": "Salida",
+  "instructor.hidePasswords": "Ocultar contraseñas",
+  "instructor.quiz": "cuestionario",
+  "instructor.courseDefault": "valor predeterminado del curso",
+  "instructor.managedByServer": "administrada por el servidor",
+  "instructor.notSet": "sin configurar",
+  "instructor.hiddenManagedDefault": "Contraseña administrada oculta",
+  "instructor.notSet2": "Sin configurar",
+  "instructor.atLeast5DifferentLettersOrNumbers": "Al menos 5 letras o números diferentes",
+  "instructor.noCommonWordsSequencesOrRepeatedPatterns": "Sin palabras comunes, secuencias ni patrones repetidos",
+  "instructor.noControlOrInvisibleFormattingCharacters": "Sin caracteres de control ni de formato invisibles",
+  "instructor.passwordRequirements": "Requisitos de contraseña",
+  "instructor.startAndExitPasswordsMustBeDifferent":
+    "Las contraseñas de inicio y salida deben ser diferentes. Utiliza la contraseña de salida únicamente cuando un estudiante necesite autorización para salir de Safe Exam Browser.",
+  "instructor.reviewTheHighlightedPasswordRequirementsBeforeSaving":
+    "Revisa los requisitos de contraseña destacados antes de guardar.",
+  "instructor.courseDefaultsCouldNotBeSaved": "No se pudo guardar la configuración predeterminada del curso.",
+  "instructor.courseSettings": "Configuración del curso",
+  "instructor.safeOnlineExamCoursePolicy": "Política de Safe Online Exam del curso",
+  "instructor.closeDefaults": "Cerrar configuración predeterminada",
+  "instructor.closeCourseSettings": "Cerrar configuración del curso",
+  "instructor.courseSettingsSections": "Secciones de configuración del curso",
+  "instructor.security": "Seguridad",
+  "instructor.passwordsAndExits": "Contraseñas y salida",
+  "instructor.advanced": "Avanzado",
+  "instructor.websiteAccessRules": "Reglas de acceso a sitios web",
+  "instructor.approvedStudentTools": "Herramientas autorizadas para estudiantes",
+  "instructor.saveDefaults": "Guardar configuración predeterminada",
+  "instructor.requireAStartPassword": "Requerir contraseña de inicio",
+  "instructor.addASecondCheckBeforeAnAssessment":
+    "Agrega una segunda comprobación antes de abrir una evaluación en Safe Online Exam.",
+  "instructor.disabled": "Deshabilitada",
+  "instructor.thisCoursePasswordIsRequiredBeforeYou":
+    "Esta contraseña del curso es obligatoria antes de habilitar Safe Online Exam.",
+  "instructor.enterOneToContinue": "Ingresa una para continuar.",
+  "instructor.leaveThisBlankToKeepTheCurrent": "Deja el campo vacío para conservar la protección actual.",
+  "instructor.enterAnExitPassword": "Ingresa una contraseña de salida",
+  "instructor.enterAReplacementPassword": "Ingresa una nueva contraseña",
+  "instructor.useExamToolsForStudentResourcesWhenever":
+    "Utiliza herramientas de evaluación para los recursos de los estudiantes siempre que sea posible. Agrega URL solo cuando sea necesario.",
+  "instructor.instructorCoursesCouldNotBeLoaded": "No se pudieron cargar los cursos del docente.",
+  "instructor.thisExamToolCouldNotBeCopied": "No se pudo copiar esta herramienta de evaluación.",
+  "instructor.duplicateExamTool": "Duplicar herramienta de evaluación",
+  "instructor.closeDuplicateExamTool": "Cerrar duplicación de herramienta",
+  "instructor.noNewCopiesWereNeeded": "No fue necesario crear nuevas copias.",
+  "instructor.removeAnExistingToolInThoseCourses":
+    " Retira una herramienta existente de esos cursos y vuelve a intentarlo.",
+  "instructor.tryAgainInAMoment": " Inténtalo nuevamente en unos momentos.",
+  "instructor.loadingYourInstructorCourses": "Cargando tus cursos como docente…",
+  "instructor.chooseDestinationCourses": "Selecciona los cursos de destino",
+  "instructor.canvasVerifiesYourInstructorAccessAgainBefore":
+    "Canvas vuelve a verificar tu acceso como docente antes de agregar la herramienta.",
+  "instructor.selectAll": "Seleccionar todos",
+  "instructor.canvasDidNotFindAnotherActiveCourse": "Canvas no encontró otro curso activo en el que seas docente.",
+  "instructor.done": "Listo",
+  "instructor.copying": "Copiando…",
+  "tools.anyUrlOnDomain": "Cualquier URL del dominio",
+  "tools.exactUrl": "URL exacta",
+  "tools.removeUrl": "Eliminar URL",
+  "tools.noExtraUrlsConfigured": "No hay URL adicionales configuradas.",
+  "tools.addThePageStudentsShouldOpenThen":
+    "Agrega la página que deben abrir los estudiantes y luego indica únicamente las páginas o archivos adicionales que necesita la herramienta en Safe Exam Browser.",
+  "tools.addTool": "Agregar herramienta",
+  "tools.addYoutubeVideo": "Agregar video de YouTube",
+  "tools.newCustomTool": "Nueva herramienta personalizada",
+  "tools.enabledByDefault": "Habilitada de forma predeterminada",
+  "tools.disabledByDefault": "Deshabilitada de forma predeterminada",
+  "tools.schoolPreset": "Herramienta institucional",
+  "tools.video": "Video",
+  "tools.preloaded": "Precargada",
+  "tools.custom": "Personalizada",
+  "tools.view": "Ver",
+  "tools.name": "Nombre",
+  "tools.toolName": "Nombre de la herramienta",
+  "tools.pasteAWatchShareShortsOrEmbed":
+    "Pega un enlace de reproducción, compartido, Shorts o inserción. Los estudiantes pueden reproducir el video, pero no iniciar sesión ni navegar en YouTube.",
+  "tools.thisIsThePageStudentsOpenIt":
+    "Esta es la página que abren los estudiantes. Se permite exactamente como se ingresó.",
+  "tools.videoonlyAccess": "Acceso exclusivo al video",
+  "tools.theSecureBrowserPermitsOnlyTheEmbedded":
+    "El navegador seguro permite únicamente el reproductor integrado, la transmisión del video y sus miniaturas.",
+  "tools.pasteAValidYoutubeVideoLink": "Pega un enlace válido de video de YouTube",
+  "tools.privateAgerestrictedOrSigninrequiredVideosWillNot":
+    "Los videos privados, con restricción de edad o que requieren iniciar sesión no funcionarán durante la evaluación.",
+  "tools.noAdditionalResourcePaths": "No hay rutas de recursos adicionales.",
+  "tools.thisDefinitionIsManagedByYourCanvas":
+    "Tu administrador de Canvas gestiona esta definición. Puedes habilitarla o deshabilitarla para el curso.",
+  "tools.anythingNotListedHereIsBlockedIncluding":
+    "Todo lo que no figure aquí está bloqueado, incluidas páginas no relacionadas y otros sitios web.",
+  "tools.duplicateThisToolInOtherInstructorCourses": "Duplicar esta herramienta en otros cursos del docente",
+  "tools.saveCourseDefaultsBeforeDuplicatingANew":
+    "Guarda la configuración predeterminada del curso antes de duplicar una herramienta nueva o modificada",
+  "tools.duplicateToCourses": "Duplicar en cursos",
+  "tools.removeTool": "Eliminar herramienta",
+  "tools.noToolsConfigured": "No hay herramientas configuradas.",
+  "tools.websiteAddress": "Dirección del sitio web",
+  "tools.addressToAllow": "Dirección que se permitirá",
+  "tools.whatShouldStudentsBeAbleToOpen": "¿Qué deben poder abrir los estudiantes?",
+  "tools.thisOnePageOrFile": "Solo esta página o archivo",
+  "tools.oneSpecificLink": "Un enlace específico",
+  "tools.thisAddressAndRelatedLinks": "Esta dirección y sus enlaces relacionados",
+  "tools.anythingUnderOneWebAddress": "Todo lo que esté bajo una dirección web",
+  "tools.thisWholeWebsite": "Todo este sitio web",
+  "tools.useOnlyWhenOneLinkIsNot": "Utiliza esta opción solo cuando un enlace no sea suficiente",
+  "tools.removeThisLocation": "Eliminar esta ubicación",
+  "tools.iUnderstandThisLetsStudentsOpenAny":
+    "Entiendo que esto permite a los estudiantes abrir cualquier página HTTPS de este sitio web durante la evaluación.",
+  "tools.enterTheWebsiteOrExactPageStudents":
+    "Ingresa el sitio web o la página exacta que pueden abrir los estudiantes.",
+  "tools.useAConcreteWebsiteOrExactHttps":
+    "Utiliza un sitio web concreto o una página HTTPS exacta, sin comodines ni expresiones regulares.",
+  "tools.useACompleteHttpsAddressWithoutA": "Utiliza una dirección HTTPS completa sin usuario, contraseña ni puerto.",
+  "tools.enterACompleteHttpsAddressSuchAs": "Ingresa una dirección HTTPS completa, como https://example.edu/resource.",
+  "tools.enterOnlyAConcreteHostnameSuchAs": "Ingresa únicamente un nombre de host concreto, como example.edu.",
+  "tools.enterAConcretePublicHostnameSuchAs": "Ingresa un nombre de host público concreto, como example.edu.",
+  "tools.enterTheHttpsPageStudentsShouldOpen": "Ingresa la página HTTPS que deben abrir los estudiantes.",
+  "tools.useAddYoutubeVideoForAVideo":
+    "Utiliza «Agregar video de YouTube» para un video en lugar de agregar una página general de YouTube.",
+  "tools.enterACompleteHttpsAddressSuchAs2": "Ingresa una dirección HTTPS completa, como https://example.edu/tool.",
+  "tools.pasteAYoutubeWatchShareShortsOr": "Pega un enlace de reproducción, compartido, Shorts o inserción de YouTube.",
+  "tools.useOneYoutubeVideoLinkSuchAs":
+    "Utiliza un enlace de video de YouTube, como https://youtu.be/VIDEO_ID o https://www.youtube.com/watch?v=VIDEO_ID.",
+  "tools.enterThePageFileOrWebsiteStudents":
+    "Ingresa la página, archivo o sitio web que pueden utilizar los estudiantes.",
+  "tools.useAddYoutubeVideoForAVideo2":
+    "Utiliza «Agregar video de YouTube» para un video en lugar de agregarlo como ubicación adicional.",
+  "tools.chooseASpecificAddressBelowTheWebsite":
+    "Selecciona una dirección específica dentro del sitio web, como https://example.edu/help.",
+  "tools.forAWholeWebsiteEnterOnlyIts":
+    "Para permitir todo un sitio web, ingresa únicamente su dirección, como example.edu.",
+  "tools.confirmThatStudentsMayUseThisWhole":
+    "Confirma que los estudiantes pueden utilizar todo este sitio web durante la evaluación.",
+  "tools.enterACompleteHttpsAddressSuchAs3": "Ingresa una dirección HTTPS completa, como https://example.edu/page.",
+  "tools.thisTool": "Esta herramienta",
+  "tools.theAddressAbove": "la dirección anterior",
+  "tools.onePublicVideo": "Un video público",
+  "tools.startPageOnly": "Solo la página de inicio",
+  "tools.thisQuizUsesTheCourseDefaultsCheck":
+    "Este cuestionario utiliza la configuración predeterminada del curso. Marca una casilla para realizar una selección específica.",
+  "tools.thisQuizHasItsOwnToolSelection":
+    "Este cuestionario tiene su propia selección de herramientas. Solo se incluirán las herramientas marcadas en su configuración de Safe Online Exam.",
+  "tools.resetToCourseDefaults": "Restablecer configuración predeterminada del curso",
+  "tools.courseDefaultEnabled": "Valor predeterminado del curso: habilitada",
+  "tools.courseDefaultDisabled": "Valor predeterminado del curso: deshabilitada",
+  "instructor.opensDate": "Abre {date}",
+  "instructor.closesDate": "Cierra {date}",
+  "instructor.readyReadyBlockedConfiguredAndWaitingFor":
+    "{ready} listas; {blocked} configuradas y pendientes de su apertura en Canvas.",
+  "instructor.readyReadyBlockedConfiguredButNotReady": "{ready} listas; {blocked} configuradas, pero no listas.",
+  "instructor.reviewTheWebsiteAccessSettingsBeforeSaving":
+    "Revisa la configuración de acceso web antes de guardar. {error}",
+  "instructor.reviewTheExamToolSettingsBeforeContinuing":
+    "Revisa la configuración de las herramientas antes de continuar. {error}",
+  "instructor.reviewTheExamToolSettingsError": "Revisa la configuración de las herramientas. {error}",
+  "instructor.nameIsConnectedToCanvasCompleteThe":
+    "{name} está conectado a Canvas. Completa la política obligatoria del curso antes de gestionar evaluaciones.",
+  "instructor.nameIsConnectedToCanvasReviewThese":
+    "{name} está conectado a Canvas. Revisa estos pasos y gestiona los cambios posteriores desde Configuración.",
+  "tools.allowedWebsiteIndexError": "Sitio web permitido {index}: {error}",
+  "tools.studentsCanOpenOnlyValue": "Los estudiantes solo pueden abrir {value}.",
+  "tools.studentsCanOpenValueAndLinksBelow": "Los estudiantes pueden abrir {value} y los enlaces bajo esa dirección.",
+  "tools.studentsCanOpenAnyHttpsPageOn": "Los estudiantes pueden abrir cualquier página HTTPS de {value}.",
+  "instructor.stepStepOfTotal": "Paso {step} de {total}",
+  "instructor.countAssessmentIsAlreadyEnabledFinishThis":
+    "Ya hay {count} evaluación habilitada. Finaliza esta guía y utiliza la lista del curso cuando necesites modificarla.",
+  "instructor.countAssessmentsAreAlreadyEnabledFinishThis":
+    "Ya hay {count} evaluaciones habilitadas. Finaliza esta guía y utiliza la lista del curso cuando necesites modificarlas.",
+  "tools.thisIsHostedBy": "Este recurso está alojado en",
+  "tools.notTheStartPagesWebsiteStudentsWill":
+    ", no en el sitio web de la página de inicio. Los estudiantes podrán abrirlo durante la evaluación.",
+  "tools.countAdditionalLocation": "{count} ubicación adicional",
+  "tools.countAdditionalLocations": "{count} ubicaciones adicionales",
+  "instructor.examTool": "herramienta de evaluación",
+  "instructor.copyName": "Copiar {name}",
+  "instructor.addedToCountCourse": "Agregada a {count} curso.",
+  "instructor.addedToCountCourses": "Agregada a {count} cursos.",
+  "instructor.duplicateToCountCourse": "Duplicar en {count} curso",
+  "instructor.duplicateToCountCourses": "Duplicar en {count} cursos",
+  "instructor.alreadyUpToDateInCountCourse": "Ya está actualizada en {count} curso.",
+  "instructor.alreadyUpToDateInCountCourses": "Ya está actualizada en {count} cursos.",
+  "instructor.couldNotAddThisToolToCount": "No se pudo agregar esta herramienta a {count} curso.",
+  "instructor.couldNotAddThisToolToCount2": "No se pudo agregar esta herramienta a {count} cursos.",
+  "instructor.minmaxCharactersAfterSurroundingSpacesAreRemoved":
+    "{min}–{max} caracteres después de eliminar espacios al inicio y al final",
+  "instructor.differentFromTheSavedStartPasswordChecked":
+    "Diferente de la contraseña de inicio guardada (se verifica al guardar)",
+  "instructor.differentFromTheSavedExitPasswordChecked":
+    "Diferente de la contraseña de salida guardada (se verifica al guardar)",
+  "instructor.differentFromTheStartPassword": "Diferente de la contraseña de inicio",
+  "instructor.differentFromTheExitPassword": "Diferente de la contraseña de salida",
+  "instructor.enterACourseExitPasswordBeforeContinuing":
+    "Ingresa una contraseña de salida del curso antes de continuar.",
+  "instructor.enterAStartPasswordBeforeContinuing": "Ingresa una contraseña de inicio antes de continuar."
 } satisfies TranslationCatalog;

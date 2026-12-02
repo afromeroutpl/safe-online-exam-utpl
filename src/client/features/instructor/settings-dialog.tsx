@@ -1,3 +1,5 @@
+import { formatMessage } from "../../lib/i18n-format.js";
+import { t } from "../../lib/i18n.js";
 import { AlertCircle, Check, Eye, EyeOff, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -106,21 +108,21 @@ export function SettingsDialog({
       : null;
     if (startPasswordError || exitPasswordError) {
       setShowPasswordValidationErrors(true);
-      setError("Review the highlighted quiz password requirements before saving.");
+      setError(t("instructor.reviewTheHighlightedQuizPasswordRequirementsBefore"));
       setSaving(false);
       return;
     }
     const urlError = urlRulesValidationMessage(urlRules);
     if (urlError) {
       setShowUrlValidationErrors(true);
-      setError(`Review the website access settings before saving. ${urlError}`);
+      setError(formatMessage("instructor.reviewTheWebsiteAccessSettingsBeforeSaving", { error: urlError }));
       setSaving(false);
       return;
     }
     const toolError = externalToolsValidationMessage(quizOnlyTools);
     if (toolError) {
       setShowToolValidationErrors(true);
-      setError(`Fix this tool before saving: ${toolError}`);
+      setError(formatMessage("admin.fixTool", { error: toolError }));
       setSaving(false);
       return;
     }
@@ -147,12 +149,12 @@ export function SettingsDialog({
       });
       if (redirectForAuth(saved)) return;
       if (!saved.success && !saved.setting) {
-        setError(apiMessage(saved, "Safe Online Exam settings could not be saved."));
+        setError(apiMessage(saved, t("instructor.safeOnlineExamSettingsCouldNotBe")));
         return;
       }
       onSaved(saved);
     } catch (saveError) {
-      setError(errorMessage(saveError, "Safe Online Exam settings could not be saved."));
+      setError(errorMessage(saveError, t("instructor.safeOnlineExamSettingsCouldNotBe")));
     } finally {
       setSaving(false);
     }
@@ -168,7 +170,7 @@ export function SettingsDialog({
       );
       if (redirectForAuth(saved)) return;
       if (!saved.success && !saved.setting) {
-        setError(apiMessage(saved, "Could not reset quiz defaults."));
+        setError(apiMessage(saved, t("instructor.couldNotResetQuizDefaults")));
         return;
       }
       setUsesDefaults(true);
@@ -181,7 +183,7 @@ export function SettingsDialog({
       setStartPassword("");
       onReset(saved);
     } catch (resetError) {
-      setError(errorMessage(resetError, "Could not reset quiz defaults."));
+      setError(errorMessage(resetError, t("instructor.couldNotResetQuizDefaults")));
     } finally {
       setSaving(false);
     }
@@ -192,10 +194,10 @@ export function SettingsDialog({
       <section className="dialog large" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <header className="dialog-header">
           <div>
-            <span className="section-kicker">Quiz settings</span>
+            <span className="section-kicker">{t("instructor.quizSettings")}</span>
             <h2 id="settings-title">{item.title}</h2>
           </div>
-          <button className="icon-button" onClick={onClose} title="Close settings">
+          <button className="icon-button" onClick={onClose} title={t("instructor.closeSettings")}>
             <X size={17} />
           </button>
         </header>
@@ -241,14 +243,14 @@ export function SettingsDialog({
         )}
         <footer className="dialog-actions">
           <button className="button secondary" onClick={resetDefaults} disabled={saving}>
-            Reset to defaults
+            {t("instructor.resetToDefaults")}
           </button>
           <div className="dialog-action-group">
             <button className="button secondary" onClick={onClose}>
-              Cancel
+              {t("common.cancel")}
             </button>
             <button className="button primary" onClick={save} disabled={saving}>
-              <Save size={16} /> Save settings
+              <Save size={16} /> {t("instructor.saveSettings")}
             </button>
           </div>
         </footer>
@@ -278,7 +280,7 @@ export function SavedPasswordReveal({ endpoint, authToken }: { endpoint: string;
       const body = await requestJson(endpoint, { method: "POST", headers: actionHeaders(authToken) });
       setPasswords(body.passwords || null);
     } catch (revealError) {
-      setError(errorMessage(revealError, "Saved passwords could not be revealed."));
+      setError(errorMessage(revealError, t("instructor.savedPasswordsCouldNotBeRevealed")));
     } finally {
       setBusy(false);
     }
@@ -287,18 +289,23 @@ export function SavedPasswordReveal({ endpoint, authToken }: { endpoint: string;
   return (
     <section className="saved-password-reveal" aria-live="polite">
       <div>
-        <strong>Saved passwords</strong>
-        <small>Instructor-only. Revealed values hide automatically after 30 seconds.</small>
+        <strong>{t("instructor.savedPasswords")}</strong>
+        <small>{t("instructor.instructoronlyRevealedValuesHideAutomaticallyAfter30")}</small>
       </div>
       {!passwords ? (
         <button className="button secondary" type="button" onClick={reveal} disabled={busy}>
-          <Eye size={16} /> {busy ? "Revealing…" : "Reveal saved passwords"}
+          <Eye size={16} /> {busy ? t("instructor.revealing") : t("instructor.revealSavedPasswords")}
         </button>
       ) : (
         <div className="saved-password-values">
-          <PasswordRevealValue label="Start" password={passwords.start} />
-          <PasswordRevealValue label="Exit" password={passwords.exit} />
-          <button className="icon-button" type="button" onClick={() => setPasswords(null)} title="Hide passwords">
+          <PasswordRevealValue label={t("instructor.start")} password={passwords.start} />
+          <PasswordRevealValue label={t("instructor.exit")} password={passwords.exit} />
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => setPasswords(null)}
+            title={t("instructor.hidePasswords")}
+          >
             <EyeOff size={16} />
           </button>
         </div>
@@ -315,16 +322,19 @@ export function SavedPasswordReveal({ endpoint, authToken }: { endpoint: string;
 function PasswordRevealValue({ label, password }: { label: string; password: RevealedPasswordValue }) {
   const source =
     password.source === "assessment"
-      ? "quiz"
+      ? t("instructor.quiz")
       : password.source === "course"
-        ? "course default"
+        ? t("instructor.courseDefault")
         : password.source === "managed"
-          ? "managed by server"
-          : "not set";
+          ? t("instructor.managedByServer")
+          : t("instructor.notSet");
   return (
     <span className="saved-password-value">
       <strong>{label}</strong>
-      <span>{password.value || (password.source === "managed" ? "Hidden managed default" : "Not set")}</span>
+      <span>
+        {password.value ||
+          (password.source === "managed" ? t("instructor.hiddenManagedDefault") : t("instructor.notSet2"))}
+      </span>
       <small>{source}</small>
     </span>
   );
@@ -349,24 +359,31 @@ export function PasswordRequirements({
   const hasTypedOtherPassword = !!normalizeSebPassword(otherPassword);
   const requirements = [
     {
-      label: `${SEB_PASSWORD_MIN_LENGTH}–${SEB_PASSWORD_MAX_LENGTH} characters after surrounding spaces are removed`,
+      label: formatMessage("instructor.minmaxCharactersAfterSurroundingSpacesAreRemoved", {
+        min: SEB_PASSWORD_MIN_LENGTH,
+        max: SEB_PASSWORD_MAX_LENGTH
+      }),
       met: state.hasAllowedLength
     },
-    { label: "At least 5 different letters or numbers", met: state.hasEnoughDistinctCharacters },
-    { label: "No common words, sequences, or repeated patterns", met: state.avoidsPredictablePatterns },
-    { label: "No control or invisible formatting characters", met: state.hasNoControlCharacters },
+    { label: t("instructor.atLeast5DifferentLettersOrNumbers"), met: state.hasEnoughDistinctCharacters },
+    { label: t("instructor.noCommonWordsSequencesOrRepeatedPatterns"), met: state.avoidsPredictablePatterns },
+    { label: t("instructor.noControlOrInvisibleFormattingCharacters"), met: state.hasNoControlCharacters },
     {
       label:
         hasSavedOtherPassword && !hasTypedOtherPassword
-          ? `Different from the saved ${otherLabel} password (checked when you save)`
-          : `Different from the ${otherLabel} password`,
+          ? otherLabel === "start"
+            ? t("instructor.differentFromTheSavedStartPasswordChecked")
+            : t("instructor.differentFromTheSavedExitPasswordChecked")
+          : otherLabel === "start"
+            ? t("instructor.differentFromTheStartPassword")
+            : t("instructor.differentFromTheExitPassword"),
       met: state.differsFromOtherPassword && (!hasSavedOtherPassword || hasTypedOtherPassword),
       pending: hasSavedOtherPassword && !hasTypedOtherPassword
     }
   ];
   return (
     <div className="password-requirements" id={id} aria-live="polite">
-      <strong>Password requirements</strong>
+      <strong>{t("instructor.passwordRequirements")}</strong>
       <ul>
         {requirements.map((requirement) => (
           <li className={clsx(requirement.met && "met", requirement.pending && "pending")} key={requirement.label}>
@@ -394,14 +411,16 @@ export function passwordValidationMessage(
   }
   if (!normalized) {
     return options.required
-      ? `Enter a ${purpose === "exit" ? "course exit" : "start"} password before continuing.`
+      ? purpose === "exit"
+        ? t("instructor.enterACourseExitPasswordBeforeContinuing")
+        : t("instructor.enterAStartPasswordBeforeContinuing")
       : null;
   }
   if (violation) {
     return sebPasswordPolicyMessage(purpose, violation);
   }
   if (!evaluateSebPasswordRequirements(normalized, options.otherPassword).differsFromOtherPassword) {
-    return "Start and exit passwords must be different. Use the exit password only when a student needs permission to leave Safe Exam Browser.";
+    return t("instructor.startAndExitPasswordsMustBeDifferent");
   }
   return null;
 }
