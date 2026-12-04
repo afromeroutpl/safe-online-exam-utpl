@@ -34,6 +34,7 @@ function fixture() {
     externalTools: []
   } as QuizSebSetting;
   const assessments = {
+    isCourseResetInProgress: vi.fn().mockResolvedValue(false),
     getQuiz: vi.fn().mockResolvedValue({
       id: "501",
       courseId: scope.courseId,
@@ -104,5 +105,53 @@ describe("Native application policy snapshots (internal, not enabled for live la
     expect(generate).toHaveBeenCalledTimes(3);
     expect(await coordinator.currentConfigKey(...args, setting, enabled)).toBe(configKey.computeConfigKey(first));
     expect(await coordinator.currentConfigKey(...args, setting, disabled)).toBe(configKey.computeConfigKey(second));
+  });
+
+  it("carries an explicit policy through grant configuration generation", async () => {
+    const { coordinator, generator } = fixture();
+    vi.spyOn(generator, "prepareSebConfigurationDownload").mockImplementation((plain) => plain);
+    const snapshot = new NativeApplicationSnapshot(scope, blocked());
+    const target = await coordinator.resolveConfiguredTarget(scope.courseId, scope.contentId, snapshot);
+    expect(target).not.toBeNull();
+    const generated = await coordinator.generateConfigForGrant(scope.courseId, scope.contentId, target!, "42", false);
+    expect(generated.buffer).toEqual(
+      await coordinator.generateConfig(scope.courseId, scope.contentId, undefined, undefined, snapshot)
+    );
+    expect(generated.buffer).not.toEqual(await coordinator.generateConfig(scope.courseId, scope.contentId));
+  });
+
+  it("revokes snapshot-bearing grants without a fresh policy or with a changed policy", async () => {
+    const { coordinator } = fixture();
+    const target = await coordinator.resolveConfiguredTarget(
+      scope.courseId,
+      scope.contentId,
+      new NativeApplicationSnapshot(scope, zoom())
+    );
+    expect(target).not.toBeNull();
+    const revoke = vi.fn().mockResolvedValue(undefined);
+    await expect(coordinator.finalizeCourseScopedGrant(scope.courseId, target!, revoke, false)).rejects.toThrow(
+      "snapshot refresh is required"
+    );
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(
+      await coordinator.finalizeCourseScopedGrant(
+        scope.courseId,
+        target!,
+        revoke,
+        false,
+        async () => new NativeApplicationSnapshot(scope, blocked())
+      )
+    ).toBeNull();
+    expect(revoke).toHaveBeenCalledTimes(2);
+    expect(
+      await coordinator.finalizeCourseScopedGrant(
+        scope.courseId,
+        target!,
+        revoke,
+        false,
+        async () => new NativeApplicationSnapshot(scope, zoom())
+      )
+    ).not.toBeNull();
+    expect(revoke).toHaveBeenCalledTimes(2);
   });
 });

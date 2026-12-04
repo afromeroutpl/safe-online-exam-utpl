@@ -51,6 +51,7 @@ export interface SebConfigGrantTarget {
   canonicalContentId: string;
   setting: QuizSebSetting | ContentSebSetting;
   settingsFingerprint: string;
+  nativeSnapshot?: NativeApplicationSnapshot;
 }
 
 export interface SebRequirementStatus {
@@ -150,13 +151,16 @@ export class SebContentCoordinator {
   async generateConfigForGrant(
     courseId: string,
     contentId: string,
-    target: { setting: QuizSebSetting | ContentSebSetting; settingsFingerprint: string },
+    target: Pick<SebConfigGrantTarget, "setting" | "settingsFingerprint" | "nativeSnapshot">,
     canvasUserId: string,
     requiresSessionHandoff: boolean,
     launchAdmission?: SebLaunchAdmission | null
   ): Promise<{ buffer: Buffer; handoffDocumentIds: string[] }> {
     if (!requiresSessionHandoff) {
-      return { buffer: await this.generateConfig(courseId, contentId), handoffDocumentIds: [] };
+      return {
+        buffer: await this.generateConfig(courseId, contentId, undefined, undefined, target.nativeSnapshot),
+        handoffDocumentIds: []
+      };
     }
     if (!this.canvasApi || !this.sessionHandoff) {
       throw new Error("Canvas session handoff services are unavailable");
@@ -171,7 +175,13 @@ export class SebContentCoordinator {
       outcome: "started",
       configurationRevision: diagnostics.configurationRevision(target.settingsFingerprint)
     });
-    const plain = await this.generatePlainConfigUncached(courseId, contentId, undefined, startUrl);
+    const plain = await this.generatePlainConfigUncached(
+      courseId,
+      contentId,
+      undefined,
+      startUrl,
+      target.nativeSnapshot?.policyFor(courseId, contentId)
+    );
     diagnostics.record("configuration.generation", {
       outcome: "succeeded",
       configurationRevision: diagnostics.configurationRevision(target.settingsFingerprint)
@@ -309,17 +319,24 @@ export class SebContentCoordinator {
     courseId: string,
     target: SebConfigGrantTarget,
     revoke: () => Promise<void>,
-    requireCanvasAvailability = true
+    requireCanvasAvailability = true,
+    refreshSnapshot?: () => Promise<NativeApplicationSnapshot>
   ): Promise<SebConfigGrantTarget | null> {
     let resetInProgress: boolean;
     let current: SebConfigGrantTarget | null;
     try {
       resetInProgress = await this.assessments.isCourseResetInProgress(courseId);
+      // A snapshot-bearing grant must be checked against a fresh authorized policy.
+      // Never silently fall back to the built-in policy.
+      if (target.nativeSnapshot && !refreshSnapshot) {
+        throw new Error("Native application snapshot refresh is required");
+      }
+      const snapshot = !resetInProgress && target.nativeSnapshot ? await refreshSnapshot!() : undefined;
       current = resetInProgress
         ? null
         : requireCanvasAvailability
-          ? await this.resolveConfigGrantTarget(courseId, target.canonicalContentId)
-          : await this.resolveConfiguredTarget(courseId, target.canonicalContentId);
+          ? await this.resolveConfigGrantTarget(courseId, target.canonicalContentId, snapshot)
+          : await this.resolveConfiguredTarget(courseId, target.canonicalContentId, snapshot);
       resetInProgress = resetInProgress || (await this.assessments.isCourseResetInProgress(courseId));
     } catch (error) {
       await revoke();
@@ -339,8 +356,12 @@ export class SebContentCoordinator {
     return current;
   }
 
-  async resolveConfigGrantTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
-    const target = await this.resolveConfiguredTarget(courseId, contentId);
+  async resolveConfigGrantTarget(
+    courseId: string,
+    contentId: string,
+    snapshot?: NativeApplicationSnapshot
+  ): Promise<SebConfigGrantTarget | null> {
+    const target = await this.resolveConfiguredTarget(courseId, contentId, snapshot);
     return target && (await this.matchesAssessmentObject(courseId, target.canonicalContentId)) ? target : null;
   }
 
@@ -373,6 +394,7 @@ export class SebContentCoordinator {
     return {
       canonicalContentId,
       setting,
+      ...(snapshot ? { nativeSnapshot: snapshot } : {}),
       settingsFingerprint: createHash("sha256")
         .update(
           `${sebConfigSettingsFingerprint(
