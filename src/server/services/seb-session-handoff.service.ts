@@ -36,6 +36,7 @@ export interface SebConfigProofContext {
   configKey: string;
   launchAdmission: SebLaunchAdmission | null;
   launchAdmissionRequired: boolean;
+  nativePolicyReference?: NativeApplicationGrantReference;
 }
 
 @Injectable()
@@ -98,7 +99,8 @@ export class SebSessionHandoffService {
     settingsFingerprint: string,
     configKey: string,
     returnTo: string,
-    launchAdmission?: SebLaunchAdmission | null
+    launchAdmission?: SebLaunchAdmission | null,
+    nativePolicyReference?: NativeApplicationGrantReference
   ): Promise<string[]> {
     const urls = configProofUrls(returnTo);
     const proofUrl = canonicalProofUrl(returnTo);
@@ -108,10 +110,12 @@ export class SebSessionHandoffService {
       !settingsFingerprint ||
       !/^[a-f0-9]{64}$/u.test(configKey) ||
       !urls.length ||
-      !proofUrl
+      !proofUrl ||
+      (nativePolicyReference !== undefined && !isNativePolicyReference(nativePolicyReference))
     ) {
       throw new Error("Invalid SEB session handoff configuration");
     }
+    const reference = nativePolicyReference ? structuredClone(nativePolicyReference) : undefined;
     const expiresAt = new Date(Date.now() + HANDOFF_CONFIG_TTL_SECONDS * 1000);
     const results = await Promise.allSettled(
       urls.map(async (url): Promise<{ claimed: boolean; id: string }> => {
@@ -129,6 +133,7 @@ export class SebSessionHandoffService {
           proofUrl,
           launchAdmissionRequired: !!launchAdmission,
           ...(launchAdmission ? { launchAdmission } : {}),
+          ...(reference ? { nativePolicyReference: reference } : {}),
           expiresAt
         });
         return { claimed, id };
@@ -163,11 +168,20 @@ export class SebSessionHandoffService {
     contentId: string,
     settingsFingerprint: string,
     configKeyHash: string | undefined | null,
-    url: string | undefined | null
+    url: string | undefined | null,
+    nativePolicyReference?: NativeApplicationGrantReference
   ): Promise<string | null> {
     return (
-      (await this.resolveConfigProofContext(courseId, contentId, settingsFingerprint, configKeyHash, url))?.configKey ||
-      null
+      (
+        await this.resolveConfigProofContext(
+          courseId,
+          contentId,
+          settingsFingerprint,
+          configKeyHash,
+          url,
+          nativePolicyReference
+        )
+      )?.configKey || null
     );
   }
 
@@ -176,9 +190,15 @@ export class SebSessionHandoffService {
     contentId: string,
     settingsFingerprint: string,
     configKeyHash: string | undefined | null,
-    url: string | undefined | null
+    url: string | undefined | null,
+    nativePolicyReference?: NativeApplicationGrantReference
   ): Promise<SebConfigProofContext | null> {
-    if (!configKeyHash || !url || !/^[a-f0-9]{64}$/u.test(configKeyHash)) {
+    if (
+      !configKeyHash ||
+      !url ||
+      !/^[a-f0-9]{64}$/u.test(configKeyHash) ||
+      (nativePolicyReference !== undefined && !isNativePolicyReference(nativePolicyReference))
+    ) {
       return null;
     }
     const directRecord = await this.repositories.value.transientStates.get(documentId(configKeyHash));
@@ -190,13 +210,15 @@ export class SebSessionHandoffService {
       settingsFingerprint,
       configKeyHash,
       url,
-      false
+      false,
+      nativePolicyReference
     );
     if (directConfigKey) {
       return {
         configKey: directConfigKey,
         launchAdmission: isCurrentLaunchAdmission(directRecord?.launchAdmission) ? directRecord.launchAdmission : null,
-        launchAdmissionRequired: directRecord?.launchAdmissionRequired === true
+        launchAdmissionRequired: directRecord?.launchAdmissionRequired === true,
+        ...(nativePolicyReference ? { nativePolicyReference: structuredClone(nativePolicyReference) } : {})
       };
     }
 
@@ -216,13 +238,15 @@ export class SebSessionHandoffService {
         settingsFingerprint,
         configKeyHash,
         url,
-        true
+        true,
+        nativePolicyReference
       );
       if (configKey) {
         return {
           configKey,
           launchAdmission: isCurrentLaunchAdmission(record.launchAdmission) ? record.launchAdmission : null,
-          launchAdmissionRequired: record.launchAdmissionRequired === true
+          launchAdmissionRequired: record.launchAdmissionRequired === true,
+          ...(nativePolicyReference ? { nativePolicyReference: structuredClone(nativePolicyReference) } : {})
         };
       }
     }
@@ -297,7 +321,8 @@ function resolveMatchingConfigKey(
   settingsFingerprint: string,
   configKeyHash: string,
   url: string,
-  requireCompatibleProofUrl: boolean
+  requireCompatibleProofUrl: boolean,
+  nativePolicyReference?: NativeApplicationGrantReference
 ): string | null {
   if (
     !isSessionHandoffRecord(record) ||
@@ -305,12 +330,23 @@ function resolveMatchingConfigKey(
     record.courseId !== courseId ||
     record.contentId !== contentId ||
     record.settingsFingerprint !== settingsFingerprint ||
+    !matchesNativePolicyReference(record.nativePolicyReference, nativePolicyReference) ||
     (requireCompatibleProofUrl && !isCompatibleProofUrl(record.proofUrl, url)) ||
     !configKeyService.validateConfigKeyHashForUrl(configKeyHash, url, record.configKey)
   ) {
     return null;
   }
   return record.configKey;
+}
+
+// A dynamic proof cannot be accepted by the legacy path, or vice versa.
+function matchesNativePolicyReference(stored: unknown, expected?: NativeApplicationGrantReference): boolean {
+  if (expected === undefined) return stored === undefined;
+  return (
+    isNativePolicyReference(stored) &&
+    stored.rootAccountId === expected.rootAccountId &&
+    stored.digest === expected.digest
+  );
 }
 
 function isCompatibleProofUrl(proofUrl: string | undefined, actualUrl: string): boolean {

@@ -216,3 +216,45 @@ describe("Institutional policy references in pending session starts", () => {
     expect(await service.getSessionStart(token, input.courseId, input.contentId)).toBeNull();
   });
 });
+
+describe("Institutional references in registered configuration proofs", () => {
+  const reference = { rootAccountId: "7", digest: "B".repeat(43) };
+  const key = "a".repeat(64);
+
+  it.each([
+    ["classicquiz_501", "https://canvas.example.edu/courses/101/quizzes/501/take", ""],
+    ["newquiz:101:501", "https://canvas.example.edu/courses/101/assignments/501", "/taking/123"]
+  ])("requires the matching institutional reference for %s", async (contentId, returnTo, suffix) => {
+    const repositories = createInMemoryRepositories();
+    const configKey = new SebConfigKeyService();
+    const service = new SebSessionHandoffService({ value: repositories } as RepositoryProvider, configKey);
+    const supplied = { ...reference };
+    await service.registerConfig("101", contentId, "settings-1", key, returnTo, null, supplied);
+    supplied.rootAccountId = "8";
+    const url = returnTo + suffix;
+    const hash = configKey.hashForUrl(url, key);
+    const resolve = (expected?: typeof reference) =>
+      service.resolveConfigProofContext("101", contentId, "settings-1", hash, url, expected);
+    expect(await resolve()).toBeNull();
+    expect(await resolve({ ...reference, rootAccountId: "8" })).toBeNull();
+    expect(await resolve({ ...reference, digest: "C".repeat(43) })).toBeNull();
+    expect(await resolve(reference)).toMatchObject({ configKey: key, nativePolicyReference: reference });
+  });
+
+  it("does not accept a legacy proof as a dynamic proof and rejects malformed references", async () => {
+    const repositories = createInMemoryRepositories();
+    const configKey = new SebConfigKeyService();
+    const service = new SebSessionHandoffService({ value: repositories } as RepositoryProvider, configKey);
+    const url = "https://canvas.example.edu/courses/101/quizzes/501/take";
+    await expect(
+      service.registerConfig("101", "classicquiz_501", "settings-1", key, url, null, {
+        ...reference,
+        digest: "invalid"
+      })
+    ).rejects.toThrow("Invalid SEB session handoff configuration");
+    await service.registerConfig("101", "classicquiz_501", "settings-1", key, url);
+    const hash = configKey.hashForUrl(url, key);
+    expect(await service.resolveConfigKey("101", "classicquiz_501", "settings-1", hash, url, reference)).toBeNull();
+    expect(await service.resolveConfigKey("101", "classicquiz_501", "settings-1", hash, url)).toBe(key);
+  });
+});
