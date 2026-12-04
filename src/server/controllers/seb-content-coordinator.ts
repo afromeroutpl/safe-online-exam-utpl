@@ -1,3 +1,4 @@
+import type { NativeApplicationSnapshot } from "../services/native-application-snapshot.js";
 import type { ResolvedNativeApplicationPolicy } from "../../shared/models/native-applications.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
@@ -102,10 +103,12 @@ export class SebContentCoordinator {
     courseId: string,
     contentId: string,
     canvasUrl?: string,
-    startUrlOverride?: string
+    startUrlOverride?: string,
+    snapshot?: NativeApplicationSnapshot
   ): Promise<Buffer> {
+    const policy = snapshot?.policyFor(courseId, contentId);
     if (startUrlOverride) {
-      return this.generateConfigUncached(courseId, contentId, canvasUrl, startUrlOverride);
+      return this.generateConfigUncached(courseId, contentId, canvasUrl, startUrlOverride, policy);
     }
     const record = await this.assessments.getAssessmentRecord(contentId);
     if (!record || record.courseId !== courseId) {
@@ -118,7 +121,8 @@ export class SebContentCoordinator {
           contentId,
           canvas: record.canvas,
           seb: record.seb,
-          managedQuitPolicyDigest: this.managedQuitPolicyDigest()
+          managedQuitPolicyDigest: this.managedQuitPolicyDigest(),
+          ...(snapshot ? { nativePolicyDigest: snapshot.digest } : {})
         }),
         "utf8"
       )
@@ -128,7 +132,7 @@ export class SebContentCoordinator {
     if (cached && cached.expiresAt > now) {
       return cached.value;
     }
-    const value = this.generateConfigUncached(courseId, contentId, canvasUrl);
+    const value = this.generateConfigUncached(courseId, contentId, canvasUrl, undefined, policy);
     this.configDownloadCache.set(key, { expiresAt: now + 120_000, value });
     while (this.configDownloadCache.size > 64) {
       const oldest = this.configDownloadCache.keys().next().value as string | undefined;
@@ -340,7 +344,11 @@ export class SebContentCoordinator {
     return target && (await this.matchesAssessmentObject(courseId, target.canonicalContentId)) ? target : null;
   }
 
-  async resolveConfiguredTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
+  async resolveConfiguredTarget(
+    courseId: string,
+    contentId: string,
+    snapshot?: NativeApplicationSnapshot
+  ): Promise<SebConfigGrantTarget | null> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (!canonicalContentId) {
       return null;
@@ -361,6 +369,7 @@ export class SebContentCoordinator {
     ) {
       return null;
     }
+    snapshot?.policyFor(courseId, canonicalContentId);
     return {
       canonicalContentId,
       setting,
@@ -371,7 +380,7 @@ export class SebContentCoordinator {
             canonicalContentId,
             setting,
             this.config.value.security.sessionSecret
-          )}\0${this.managedQuitPolicyDigest()}`,
+          )}\0${this.managedQuitPolicyDigest()}${snapshot ? `\0native-v1\0${snapshot.digest}` : ""}`,
           "utf8"
         )
         .digest("base64url")
@@ -586,9 +595,16 @@ export class SebContentCoordinator {
     courseId: string,
     contentId: string,
     canvasUrl?: string,
-    startUrlOverride?: string
+    startUrlOverride?: string,
+    nativePolicy?: ResolvedNativeApplicationPolicy
   ): Promise<Buffer> {
-    const plain = await this.generatePlainConfigUncached(courseId, contentId, canvasUrl, startUrlOverride);
+    const plain = await this.generatePlainConfigUncached(
+      courseId,
+      contentId,
+      canvasUrl,
+      startUrlOverride,
+      nativePolicy
+    );
     const setting = await this.resolveSebSetting(courseId, contentId);
     return this.sebConfig.prepareSebConfigurationDownload(plain, {
       startPassword: setting?.startPassword
@@ -709,36 +725,44 @@ export class SebContentCoordinator {
   async currentConfigKey(
     courseId: string,
     contentId: string,
-    setting: QuizSebSetting | ContentSebSetting
+    setting: QuizSebSetting | ContentSebSetting,
+    snapshot?: NativeApplicationSnapshot
   ): Promise<string> {
+    const policy = snapshot?.policyFor(courseId, contentId);
     const classicId = extractClassicQuizId(contentId);
     if (classicId) {
       const quiz = await this.assessments.getQuiz(classicId);
       const startUrl = resolveClassicCanvasUrl(this.config, courseId, classicId, undefined, quiz?.htmlUrl);
-      const generated = this.sebConfig.generateSebConfiguration({
+      const generated = this.sebConfig.generateSebConfiguration(
+        {
+          courseId,
+          contentId: contentId.startsWith("classicquiz_") ? contentId : classicQuizContentId(classicId),
+          startUrl,
+          accessCode: setting.accessCode || "",
+          allowedDomains: allowedDomains(setting),
+          quitPassword: setting.quitPassword,
+          startPassword: setting.startPassword,
+          configKeySalt: setting.configKeySalt
+        },
+        policy
+      );
+      return this.configKey.computeConfigKey(generated);
+    }
+
+    const startUrl = await this.resolveNewQuizStartUrl(courseId, contentId, setting as ContentSebSetting);
+    const generated = this.sebConfig.generateSebConfiguration(
+      {
         courseId,
-        contentId: contentId.startsWith("classicquiz_") ? contentId : classicQuizContentId(classicId),
+        contentId,
         startUrl,
         accessCode: setting.accessCode || "",
         allowedDomains: allowedDomains(setting),
         quitPassword: setting.quitPassword,
         startPassword: setting.startPassword,
         configKeySalt: setting.configKeySalt
-      });
-      return this.configKey.computeConfigKey(generated);
-    }
-
-    const startUrl = await this.resolveNewQuizStartUrl(courseId, contentId, setting as ContentSebSetting);
-    const generated = this.sebConfig.generateSebConfiguration({
-      courseId,
-      contentId,
-      startUrl,
-      accessCode: setting.accessCode || "",
-      allowedDomains: allowedDomains(setting),
-      quitPassword: setting.quitPassword,
-      startPassword: setting.startPassword,
-      configKeySalt: setting.configKeySalt
-    });
+      },
+      policy
+    );
     return this.configKey.computeConfigKey(generated);
   }
 
