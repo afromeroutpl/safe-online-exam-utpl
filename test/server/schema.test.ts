@@ -5,6 +5,7 @@ import {
   GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE,
   STRICT_DATABASE_SCHEMA_COMPATIBILITY_PROFILE
 } from "../../src/server/data/schema-compatibility.js";
+import { discoverMigrations } from "../../src/server/data/migrations.js";
 import { assertSchemaReady } from "../../src/server/data/schema.js";
 
 const V7_CHECKSUM = "c439022d14c0d2091151b3e468d59d7981babfb2c2ec334ae182ddee47a15dc5";
@@ -23,48 +24,62 @@ describe("PostgreSQL schema readiness", () => {
   }));
   const googleDocsStage2 = { version: 7, name: "google_docs_stage2", checksum: V7_CHECKSUM };
 
-  it("keeps strict schema version 6 as the default", async () => {
-    await expect(assertSchemaReady(databaseWithMigrations(baseline) as never)).resolves.toBeUndefined();
+  const nativeApplications = discoverMigrations().find((migration) => migration.version === 8)!;
+  const current = [...baseline, nativeApplications];
+
+  it("requires migration 8 and accepts the current strict schema", async () => {
+    await expect(assertSchemaReady(databaseWithMigrations(current) as never)).resolves.toBeUndefined();
+    await expect(assertSchemaReady(databaseWithMigrations(baseline) as never)).rejects.toThrow(
+      "PostgreSQL schema version 6 does not match required version 8"
+    );
     await expect(assertSchemaReady(databaseWithMigrations([...baseline, googleDocsStage2]) as never)).rejects.toThrow(
-      "PostgreSQL schema version 7 does not match required version 6"
+      "PostgreSQL schema version 7 does not match required version 8"
     );
   });
 
-  it("accepts only the checksum-verified Google Docs v7 migration in its explicit profile", async () => {
+  it("accepts the verified Google Docs migration only in its explicit profile", async () => {
+    const combined = [...baseline, googleDocsStage2, nativeApplications];
+    await expect(assertSchemaReady(databaseWithMigrations(combined) as never)).rejects.toThrow("migration 7");
     await expect(
-      assertSchemaReady(
-        databaseWithMigrations([...baseline, googleDocsStage2]) as never,
-        GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE
-      )
+      assertSchemaReady(databaseWithMigrations(combined) as never, GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE)
     ).resolves.toBeUndefined();
-
-    await expect(
-      assertSchemaReady(
-        databaseWithMigrations([...baseline, { ...googleDocsStage2, checksum: "different" }]) as never,
-        GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE
-      )
-    ).rejects.toThrow("does not match the approved google-docs-stage2-v7 migration");
-  });
-
-  it("rejects unknown future migrations and unsupported compatibility profiles", async () => {
     await expect(
       assertSchemaReady(
         databaseWithMigrations([
           ...baseline,
-          googleDocsStage2,
-          { version: 8, name: "future", checksum: "future" }
+          { ...googleDocsStage2, checksum: "different" },
+          nativeApplications
         ]) as never,
         GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE
       )
-    ).rejects.toThrow("PostgreSQL schema version 8 does not match required version 6");
-    await expect(assertSchemaReady(databaseWithMigrations(baseline) as never, "accept-anything")).rejects.toThrow(
+    ).rejects.toThrow("migration 7");
+  });
+
+  it("rejects an unexpected checksum or name for migration 8", async () => {
+    await expect(
+      assertSchemaReady(
+        databaseWithMigrations([...baseline, { ...nativeApplications, checksum: "different" }]) as never
+      )
+    ).rejects.toThrow("approved checksum and name");
+    await expect(
+      assertSchemaReady(databaseWithMigrations([...baseline, { ...nativeApplications, name: "other" }]) as never)
+    ).rejects.toThrow("approved checksum and name");
+  });
+
+  it("rejects future migrations and unsupported compatibility profiles", async () => {
+    await expect(
+      assertSchemaReady(
+        databaseWithMigrations([...current, { version: 9, name: "future", checksum: "future" }]) as never
+      )
+    ).rejects.toThrow("PostgreSQL schema version 9 does not match required version 8");
+    await expect(assertSchemaReady(databaseWithMigrations(current) as never, "accept-anything")).rejects.toThrow(
       "Unsupported PostgreSQL schema compatibility profile"
     );
   });
 
   it("retains explicit strict profile behavior", async () => {
     await expect(
-      assertSchemaReady(databaseWithMigrations(baseline) as never, STRICT_DATABASE_SCHEMA_COMPATIBILITY_PROFILE)
+      assertSchemaReady(databaseWithMigrations(current) as never, STRICT_DATABASE_SCHEMA_COMPATIBILITY_PROFILE)
     ).resolves.toBeUndefined();
   });
 });

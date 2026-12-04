@@ -51,11 +51,21 @@ describe("PostgreSQL migrations", () => {
   });
 
   it("declares the current schema including scalable administrator resources", () => {
-    expect(EXPECTED_SCHEMA_VERSION).toBe(6);
+    expect(EXPECTED_SCHEMA_VERSION).toBe(8);
     const migrations = discoverMigrations();
-    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(migrations.at(-1)?.sql).toContain("admin_account_settings");
-    expect(migrations.at(-1)?.sql).toContain("admin_course_connections_root_term_concluded_name_idx");
+    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8]);
+    expect(migrations.find((migration) => migration.version === 6)?.sql).toContain("admin_account_settings");
+    expect(migrations.find((migration) => migration.version === 6)?.sql).toContain(
+      "admin_course_connections_root_term_concluded_name_idx"
+    );
+  });
+
+  it("reserves version 7 and includes the native application catalog", () => {
+    const migration = discoverMigrations().at(-1);
+    expect(migration?.name).toBe("native_application_profiles");
+    expect(migration?.sql).toContain("CREATE TABLE native_application_profiles");
+    expect(migration?.sql).toContain("CREATE TABLE native_application_revisions");
+    expect(migration?.sql).toContain("CREATE TABLE native_application_assignments");
   });
 
   it("locks, applies pending migrations transactionally, and unlocks", async () => {

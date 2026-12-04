@@ -8,6 +8,7 @@ import type {
 import type { PostgresDatabase } from "../postgres-client.js";
 import type { AppRepositories } from "../repository-contracts.js";
 import { type OAuthTokenEncryptionSettings } from "../../security/oauth-token-encryption.js";
+import { PostgresNativeApplicationStore } from "./native-application-store.js";
 import { PostgresAdminCourseConnectionStore } from "./admin-course-store.js";
 import { DocumentMapping, PostgresCollectionStore } from "./collection-store.js";
 import { PostgresOperationLockStore } from "./operation-lock-store.js";
@@ -50,6 +51,7 @@ export function createPostgresRepositories(
   oauthTokenEncryption: OAuthTokenEncryptionSettings = localTestOAuthTokenEncryptionSettings()
 ): AppRepositories {
   return {
+    nativeApplications: new PostgresNativeApplicationStore(database),
     adminAccountSettings: new PostgresCollectionStore(database, ADMIN_ACCOUNT_SETTINGS_MAPPING),
     adminCourseConnections: new PostgresAdminCourseConnectionStore(database),
     adminToolPresetAssignments: new PostgresCollectionStore(database, ADMIN_TOOL_PRESET_ASSIGNMENT_MAPPING),

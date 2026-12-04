@@ -8,6 +8,8 @@ import type {
   OAuthToken
 } from "../../shared/models.js";
 
+import type { NativeApplicationStore } from "./native-application-store.js";
+
 export type QueryOperator = "==" | "!=" | "in";
 
 export interface QueryFilter {
@@ -105,6 +107,7 @@ export interface OperationLockStore extends CollectionStore<OperationLockRecord>
 }
 
 export interface AppRepositories {
+  nativeApplications: NativeApplicationStore;
   adminAccountSettings: CollectionStore<AdminAccountSettingsRecord>;
   adminCourseConnections: AdminCourseConnectionStore;
   adminToolPresetAssignments: CollectionStore<AdminToolPresetAssignmentRecord>;

@@ -7,6 +7,7 @@ import type {
   CourseRecord,
   OAuthToken
 } from "../../shared/models.js";
+import { InMemoryNativeApplicationStore } from "./in-memory-native-application-store.js";
 import { isExpired, prepareDocument, withDocumentId } from "./document-values.js";
 import type {
   AppRepositories,
@@ -27,6 +28,7 @@ export function createInMemoryRepositories(
   seed?: Partial<Record<keyof AppRepositories, Record<string, any>>>
 ): AppRepositories {
   return {
+    nativeApplications: new InMemoryNativeApplicationStore(),
     adminAccountSettings: new InMemoryCollectionStore<AdminAccountSettingsRecord>(seed?.adminAccountSettings),
     adminCourseConnections: new InMemoryAdminCourseConnectionStore(seed?.adminCourseConnections),
     adminToolPresetAssignments: new InMemoryCollectionStore<AdminToolPresetAssignmentRecord>(

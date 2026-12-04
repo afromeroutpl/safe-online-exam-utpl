@@ -37,6 +37,9 @@ describe("PostgreSQL schema operations", () => {
       "assessments",
       "canvas_oauth_tokens",
       "courses",
+      "native_application_assignments",
+      "native_application_profiles",
+      "native_application_revisions",
       "operation_locks",
       "schema_migrations",
       "sessions",
@@ -56,11 +59,76 @@ describe("PostgreSQL schema operations", () => {
         "assessments_course_id_idx",
         "canvas_oauth_tokens_user_id_unique_idx",
         "courses_course_id_idx",
+        "native_application_assignments_scope_idx",
         "operation_locks_expires_at_idx",
         "sessions_expires_at_idx",
         "transient_states_expires_at_idx"
       ])
     );
+  });
+
+  it("upgrades a populated schema 6 to schema 8 without changing existing data", async () => {
+    const upgrade = await createPostgresTestDatabase();
+    const directory = copyMigrationDirectory();
+    rmSync(join(directory, "008_native_application_profiles.sql"));
+    try {
+      await runMigrations(upgrade.database, directory);
+      const repositories = createPostgresRepositories(upgrade.database);
+      await repositories.adminAccountSettings.save("7", {
+        id: "7",
+        rootAccountId: "7",
+        operationalTermId: "22",
+        updatedByUserId: "42"
+      });
+      await runMigrations(upgrade.database);
+      await runMigrations(upgrade.database);
+      await expect(assertSchemaReady(upgrade.database)).resolves.toBeUndefined();
+      expect(await repositories.adminAccountSettings.get("7")).toMatchObject({ operationalTermId: "22" });
+      expect(await repositories.nativeApplications.listProfiles("7")).toEqual([]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await upgrade.cleanup();
+    }
+  });
+
+  it("preserves the explicitly approved optional migration 7 ledger entry when upgrading", async () => {
+    const upgrade = await createPostgresTestDatabase();
+    const directory = copyMigrationDirectory();
+    rmSync(join(directory, "008_native_application_profiles.sql"));
+    try {
+      await runMigrations(upgrade.database, directory);
+      // Ledger-only fixture: this does not exercise the external Google Docs migration SQL.
+      await upgrade.database.query("INSERT INTO schema_migrations (version, name, checksum) VALUES (7, $1, $2)", [
+        "google_docs_stage2",
+        "c439022d14c0d2091151b3e468d59d7981babfb2c2ec334ae182ddee47a15dc5"
+      ]);
+      await runMigrations(upgrade.database);
+      await expect(assertSchemaReady(upgrade.database)).rejects.toThrow("migration 7");
+      await expect(assertSchemaReady(upgrade.database, "google-docs-stage2-v7")).resolves.toBeUndefined();
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await upgrade.cleanup();
+    }
+  });
+
+  it("rejects unrecognized migration 7 without creating the native catalog", async () => {
+    const upgrade = await createPostgresTestDatabase();
+    const directory = copyMigrationDirectory();
+    rmSync(join(directory, "008_native_application_profiles.sql"));
+    try {
+      await runMigrations(upgrade.database, directory);
+      await upgrade.database.query(
+        "INSERT INTO schema_migrations (version, name, checksum) VALUES (7, 'unknown', 'unknown')"
+      );
+      await expect(runMigrations(upgrade.database)).rejects.toThrow("Unrecognized migration 7");
+      const result = await upgrade.database.query<{ exists: boolean }>(
+        "SELECT to_regclass(current_schema() || '.native_application_profiles') IS NOT NULL AS exists"
+      );
+      expect(result.rows[0]?.exists).toBe(false);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await upgrade.cleanup();
+    }
   });
 
   it("rejects checksum drift for an already-applied migration", async () => {
