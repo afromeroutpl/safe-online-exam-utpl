@@ -12,6 +12,7 @@ import {
   isVerifiedStudent,
   type VerifiedLtiPrincipal
 } from "../security/verified-lti-principal.js";
+import type { NativeApplicationGrantReference, NativeApplicationSnapshot } from "./native-application-snapshot.js";
 import { sebConfigFingerprint } from "./seb-setting-fingerprint.js";
 
 const GRANT_TTL_SECONDS = 120;
@@ -41,6 +42,7 @@ export interface ConsumedSebConfigGrant {
   launchAdmission: SebLaunchAdmission | null;
   launchAdmissionRequired: boolean;
   launchAttemptId: string | null;
+  nativePolicyReference?: NativeApplicationGrantReference;
 }
 
 export interface SebLaunchAdmission {
@@ -90,7 +92,8 @@ export class SebConfigGrantService {
     courseId: string,
     contentId: string,
     settingsFingerprint: string,
-    launchAdmission?: SebLaunchAdmission | null
+    launchAdmission?: SebLaunchAdmission | null,
+    nativeSnapshot?: NativeApplicationSnapshot
   ): Promise<string> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (
@@ -102,6 +105,14 @@ export class SebConfigGrantService {
       !settingsFingerprint
     ) {
       throw new Error("Verified LTI principal does not match this SEB configuration");
+    }
+    const nativePolicyReference = nativeSnapshot?.grantReferenceFor(courseId, canonicalContentId);
+    if (
+      nativePolicyReference &&
+      (!isNativePolicyReference(nativePolicyReference) ||
+        principal.custom.canvas_root_account_id !== nativePolicyReference.rootAccountId)
+    ) {
+      throw new Error("Native application grant root mismatch");
     }
     const principalIdentity = `${principal.issuer}\0${principal.deploymentId}\0${principal.subject}`;
     const [principalAllowed, ipAllowed] = await Promise.all([
@@ -126,6 +137,7 @@ export class SebConfigGrantService {
         courseId,
         contentId: canonicalContentId,
         settingsFingerprint,
+        ...(nativePolicyReference ? { nativePolicyReference } : {}),
         launchAdmissionRequired: !!launchAdmission,
         ...(launchAdmission ? { launchAdmission } : {}),
         requiresSessionHandoff: isVerifiedStudent(principal) && !isVerifiedInstructor(principal),
@@ -213,6 +225,7 @@ export class SebConfigGrantService {
       courseId: record.courseId,
       contentId: record.contentId,
       settingsFingerprint: record.settingsFingerprint,
+      ...(record.nativePolicyReference ? { nativePolicyReference: record.nativePolicyReference } : {}),
       requiresSessionHandoff: record.requiresSessionHandoff,
       launchAdmission: isCurrentLaunchAdmission(record.launchAdmission) ? record.launchAdmission : null,
       launchAdmissionRequired: record.launchAdmissionRequired === true,
@@ -297,6 +310,17 @@ function isExpired(expiresAt: Date | string): boolean {
   return !Number.isFinite(timestamp) || timestamp <= Date.now();
 }
 
+function isNativePolicyReference(value: unknown): value is NativeApplicationGrantReference {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const reference = value as Record<string, unknown>;
+  return (
+    typeof reference.rootAccountId === "string" &&
+    /^\d+$/u.test(reference.rootAccountId) &&
+    typeof reference.digest === "string" &&
+    /^[A-Za-z0-9_-]{43}$/u.test(reference.digest)
+  );
+}
+
 function isConfigGrantRecord(record: TransientStateRecord | null): record is TransientStateRecord & {
   issuer: string;
   deploymentId: string;
@@ -306,6 +330,7 @@ function isConfigGrantRecord(record: TransientStateRecord | null): record is Tra
   contentId: string;
   settingsFingerprint: string;
   requiresSessionHandoff: boolean;
+  nativePolicyReference?: NativeApplicationGrantReference;
 } {
   return (
     record?.kind === "seb-config-grant" &&
@@ -326,7 +351,8 @@ function isConfigGrantRecord(record: TransientStateRecord | null): record is Tra
     !!record.contentId &&
     typeof record.settingsFingerprint === "string" &&
     !!record.settingsFingerprint &&
-    typeof record.requiresSessionHandoff === "boolean"
+    typeof record.requiresSessionHandoff === "boolean" &&
+    (record.nativePolicyReference === undefined || isNativePolicyReference(record.nativePolicyReference))
   );
 }
 

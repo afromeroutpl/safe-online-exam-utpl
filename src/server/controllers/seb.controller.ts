@@ -474,7 +474,9 @@ export class SebController {
         flowId: consumedGrant.launchAdmission?.diagnosticsFlowId || diagnostics.current()?.flowId,
         subjectKey: diagnostics.subject(consumedGrant.canvasUserId)
       });
-    if (!consumedGrant) {
+    // Until dynamic download and session handoff are integrated, never serve a
+    // snapshot-bearing grant using the legacy static configuration path.
+    if (!consumedGrant || consumedGrant.nativePolicyReference) {
       response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
       return;
     }

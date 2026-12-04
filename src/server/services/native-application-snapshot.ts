@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 import type { ResolvedNativeApplicationPolicy } from "../../shared/models/native-applications.js";
 import type { NativeApplicationScope, ResolvedNativeApplicationCatalog } from "./native-application-catalog.js";
 
+export interface NativeApplicationGrantReference {
+  rootAccountId: string;
+  digest: string;
+}
+
 // Only construct from a trusted catalog result and an independently authorized scope.
 // This is an internal value, not a request DTO or a persisted grant.
 export class NativeApplicationSnapshot {
@@ -28,6 +33,13 @@ export class NativeApplicationSnapshot {
         "utf8"
       )
       .digest("base64url");
+  }
+
+  grantReferenceFor(courseId: string, contentId: string): NativeApplicationGrantReference {
+    if (this.scope.courseId !== courseId || this.scope.contentId !== contentId) {
+      throw new Error("Native application snapshot scope mismatch");
+    }
+    return { rootAccountId: this.scope.rootAccountId, digest: this.digest };
   }
 
   policyFor(courseId: string, contentId: string): ResolvedNativeApplicationPolicy {
