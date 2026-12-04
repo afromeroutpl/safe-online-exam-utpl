@@ -1,3 +1,4 @@
+import type { ResolvedNativeApplicationPolicy } from "../../shared/models/native-applications.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import type { Response } from "express";
@@ -598,7 +599,8 @@ export class SebContentCoordinator {
     courseId: string,
     contentId: string,
     canvasUrl?: string,
-    startUrlOverride?: string
+    startUrlOverride?: string,
+    nativePolicy?: ResolvedNativeApplicationPolicy
   ): Promise<Buffer> {
     const classicId = extractClassicQuizId(contentId);
     if (classicId) {
@@ -619,16 +621,19 @@ export class SebContentCoordinator {
       }
       const startUrl =
         startUrlOverride || resolveClassicCanvasUrl(this.config, courseId, classicId, canvasUrl, quiz?.htmlUrl);
-      return this.sebConfig.generateSebConfiguration({
-        courseId,
-        contentId: contentId.startsWith("classicquiz_") ? contentId : classicQuizContentId(classicId),
-        startUrl,
-        accessCode,
-        allowedDomains: allowedDomains(setting),
-        quitPassword: setting.quitPassword,
-        startPassword: setting.startPassword,
-        configKeySalt: setting.configKeySalt
-      });
+      return this.sebConfig.generateSebConfiguration(
+        {
+          courseId,
+          contentId: contentId.startsWith("classicquiz_") ? contentId : classicQuizContentId(classicId),
+          startUrl,
+          accessCode,
+          allowedDomains: allowedDomains(setting),
+          quitPassword: setting.quitPassword,
+          startPassword: setting.startPassword,
+          configKeySalt: setting.configKeySalt
+        },
+        nativePolicy
+      );
     }
 
     const setting = await this.assessments.getContentSebSetting(contentId);
@@ -652,16 +657,19 @@ export class SebContentCoordinator {
       throw new Error("SEB not enabled or access code missing");
     }
     const startUrl = startUrlOverride || (await this.resolveNewQuizStartUrl(courseId, contentId, setting));
-    return this.sebConfig.generateSebConfiguration({
-      courseId,
-      contentId,
-      startUrl,
-      accessCode,
-      allowedDomains: allowedDomains(setting),
-      quitPassword: setting.quitPassword,
-      startPassword: setting.startPassword,
-      configKeySalt: setting.configKeySalt
-    });
+    return this.sebConfig.generateSebConfiguration(
+      {
+        courseId,
+        contentId,
+        startUrl,
+        accessCode,
+        allowedDomains: allowedDomains(setting),
+        quitPassword: setting.quitPassword,
+        startPassword: setting.startPassword,
+        configKeySalt: setting.configKeySalt
+      },
+      nativePolicy
+    );
   }
 
   async resolveCanvasStartUrl(courseId: string, contentId: string): Promise<string> {

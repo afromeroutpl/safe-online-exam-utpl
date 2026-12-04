@@ -24,6 +24,7 @@ import {
   requireSebPasswordForConfiguration
 } from "./seb-password-policy.js";
 
+import type { ResolvedNativeApplicationPolicy } from "../../shared/models/native-applications.js";
 import { resolveNativeApplicationPolicy } from "./native-application-policy.js";
 import { DEFAULT_NATIVE_APPLICATION_PROFILES } from "./native-application-profiles.js";
 
@@ -74,7 +75,10 @@ export class SebConfigurationService implements OnModuleInit {
     }
   }
 
-  generateSebConfiguration(input: SebConfigurationInput): Buffer {
+  generateSebConfiguration(
+    input: SebConfigurationInput,
+    nativePolicy: ResolvedNativeApplicationPolicy = resolveNativeApplicationPolicy(DEFAULT_NATIVE_APPLICATION_PROFILES)
+  ): Buffer {
     const appBaseUrl = this.config.getApplicationBaseUrl() || this.config.toolUrl;
     if (!appBaseUrl) {
       throw new Error("Application base URL is required to generate SEB configuration");
@@ -99,7 +103,7 @@ export class SebConfigurationService implements OnModuleInit {
       ...(configKeySalt ? { configKeySalt } : {}),
       ...ASSESSMENT_LOCKDOWN_SETTINGS,
 
-      ...resolveNativeApplicationPolicy(DEFAULT_NATIVE_APPLICATION_PROFILES),
+      ...nativePolicy,
 
       allowQuit: true,
       ignoreQuitPassword: false,
