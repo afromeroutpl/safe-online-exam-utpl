@@ -354,6 +354,7 @@ export class LtiController {
       canvas_lis_membership_roles: "$com.Instructure.membership.roles",
       seb_launch_surface: "course",
       canvas_course_id: "$Canvas.course.id",
+      canvas_root_account_id: "$Canvas.rootAccount.id",
       canvas_section_ids: "$Canvas.course.sectionIds",
       canvas_section_names: "$com.instructure.User.sectionNames",
       canvas_membership_permissions:

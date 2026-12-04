@@ -480,6 +480,7 @@ describe("LtiController role routing", () => {
                 enabled: true,
                 custom_fields: expect.objectContaining({
                   canvas_course_id: "$Canvas.course.id",
+                  canvas_root_account_id: "$Canvas.rootAccount.id",
                   canvas_user_id: "$Canvas.user.id"
                 })
               }),
@@ -501,6 +502,7 @@ describe("LtiController role routing", () => {
       ],
       custom_fields: expect.objectContaining({
         canvas_course_id: "$Canvas.course.id",
+        canvas_root_account_id: "$Canvas.rootAccount.id",
         canvas_user_id: "$Canvas.user.id"
       })
     });
