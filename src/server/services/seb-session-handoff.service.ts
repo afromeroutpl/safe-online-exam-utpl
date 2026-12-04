@@ -5,7 +5,13 @@ import { isExpired } from "../data/document-values.js";
 import { RepositoryProvider } from "../data/repositories.js";
 import type { TransientStateRecord } from "../data/repository-contracts.js";
 import { SebConfigKeyService } from "./seb-config-key.service.js";
-import { isCurrentLaunchAdmission, type SebLaunchAdmission } from "./seb-config-grant.service.js";
+import {
+  isCurrentLaunchAdmission,
+  isNativePolicyReference,
+  type SebLaunchAdmission
+} from "./seb-config-grant.service.js";
+
+import type { NativeApplicationGrantReference } from "./native-application-snapshot.js";
 
 const HANDOFF_CONFIG_TTL_SECONDS = 12 * 60 * 60;
 const SESSION_START_TTL_MS = 15 * 60 * 1000;
@@ -19,6 +25,7 @@ export interface SebCanvasSessionStart {
   returnTo: string;
   attemptId?: string;
   diagnosticsFlowId?: string;
+  nativePolicyReference?: NativeApplicationGrantReference;
 }
 
 export function sebCanvasSessionPath(courseId: string, contentId: string, token: string): string {
@@ -40,12 +47,18 @@ export class SebSessionHandoffService {
 
   async registerSessionStart(token: string, input: SebCanvasSessionStart): Promise<string> {
     const id = sessionStartDocumentId(token);
-    if (!id || !/^[a-f0-9]{64}$/u.test(input.configKey) || !canonicalProofUrl(input.returnTo)) {
+    if (
+      !id ||
+      !/^[a-f0-9]{64}$/u.test(input.configKey) ||
+      !canonicalProofUrl(input.returnTo) ||
+      (input.nativePolicyReference !== undefined && !isNativePolicyReference(input.nativePolicyReference))
+    ) {
       throw new Error("Invalid Canvas session handoff");
     }
     if (
       !(await this.repositories.value.transientStates.claim(id, {
         ...input,
+        ...(input.nativePolicyReference ? { nativePolicyReference: structuredClone(input.nativePolicyReference) } : {}),
         diagnosticsFlowId: diagnostics.current()?.flowId,
         kind: "seb-canvas-session-start",
         version: 1,
@@ -244,7 +257,8 @@ function validSessionStart(
     typeof record.settingsFingerprint === "string" &&
     typeof record.returnTo === "string" &&
     typeof record.configKey === "string" &&
-    /^[a-f0-9]{64}$/u.test(record.configKey)
+    /^[a-f0-9]{64}$/u.test(record.configKey) &&
+    (record.nativePolicyReference === undefined || isNativePolicyReference(record.nativePolicyReference))
   );
 }
 

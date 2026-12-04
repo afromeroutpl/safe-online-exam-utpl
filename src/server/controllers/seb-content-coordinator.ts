@@ -195,6 +195,9 @@ export class SebContentCoordinator {
         settingsFingerprint: target.settingsFingerprint,
         configKey: dynamicConfigKey,
         returnTo,
+        ...(target.nativeSnapshot
+          ? { nativePolicyReference: target.nativeSnapshot.grantReferenceFor(courseId, contentId) }
+          : {}),
         ...(launchAdmission ? { attemptId: launchAdmission.attemptId } : {})
       })
     ];

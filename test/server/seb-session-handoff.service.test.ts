@@ -159,3 +159,60 @@ describe("SebSessionHandoffService", () => {
     });
   });
 });
+
+describe("Institutional policy references in pending session starts", () => {
+  const token = "A".repeat(43);
+  const startUrl = `https://tool.example.edu/seb/session/101/classicquiz_501/${token}`;
+  const reference = { rootAccountId: "1", digest: "B".repeat(43) };
+  const input = {
+    canvasUserId: "42",
+    courseId: "101",
+    contentId: "classicquiz_501",
+    settingsFingerprint: "settings-1",
+    configKey: "a".repeat(64),
+    returnTo: "https://canvas.example.edu/courses/101/quizzes/501/take"
+  };
+
+  function fixture() {
+    const repositories = createInMemoryRepositories();
+    const configKey = new SebConfigKeyService();
+    const service = new SebSessionHandoffService({ value: repositories } as RepositoryProvider, configKey);
+    return { repositories, configKey, service };
+  }
+
+  it("preserves a policy reference during atomic consumption without allowing a second use", async () => {
+    const { service, configKey } = fixture();
+    const supplied = { ...reference };
+    await service.registerSessionStart(token, { ...input, nativePolicyReference: supplied });
+    supplied.rootAccountId = "2";
+    const hash = configKey.hashForUrl(startUrl, input.configKey);
+    expect(await service.getSessionStart(token, input.courseId, input.contentId)).toMatchObject({
+      nativePolicyReference: reference
+    });
+    expect(await service.consumeSessionStart(token, "102", input.contentId, hash, startUrl)).toBeNull();
+    const results = await Promise.all([
+      service.consumeSessionStart(token, input.courseId, input.contentId, hash, startUrl),
+      service.consumeSessionStart(token, input.courseId, input.contentId, hash, startUrl)
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.find(Boolean)).toMatchObject({ nativePolicyReference: reference });
+  });
+
+  it("rejects malformed policy references before registration", async () => {
+    const { service } = fixture();
+    await expect(
+      service.registerSessionStart(token, { ...input, nativePolicyReference: { ...reference, digest: "invalid" } })
+    ).rejects.toThrow("Invalid Canvas session handoff");
+    expect(await service.getSessionStart(token, input.courseId, input.contentId)).toBeNull();
+  });
+
+  it("rejects a malformed reference in persisted server state", async () => {
+    const { repositories, service } = fixture();
+    const id = await service.registerSessionStart(token, { ...input, nativePolicyReference: reference });
+    const record = await repositories.transientStates.get(id);
+    expect(record).not.toBeNull();
+    await repositories.transientStates.delete(id);
+    await repositories.transientStates.claim(id, { ...record!, nativePolicyReference: null });
+    expect(await service.getSessionStart(token, input.courseId, input.contentId)).toBeNull();
+  });
+});

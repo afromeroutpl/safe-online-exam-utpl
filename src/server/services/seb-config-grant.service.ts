@@ -310,7 +310,7 @@ function isExpired(expiresAt: Date | string): boolean {
   return !Number.isFinite(timestamp) || timestamp <= Date.now();
 }
 
-function isNativePolicyReference(value: unknown): value is NativeApplicationGrantReference {
+export function isNativePolicyReference(value: unknown): value is NativeApplicationGrantReference {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const reference = value as Record<string, unknown>;
   return (

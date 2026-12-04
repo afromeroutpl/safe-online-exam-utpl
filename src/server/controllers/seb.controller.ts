@@ -379,7 +379,9 @@ export class SebController {
       body.configKeyHash,
       new URL(sebCanvasSessionPath(courseId, contentId, token), base).toString()
     );
-    if (!record || !this.sessionHandoff || !this.canvasApi) {
+    // Dynamic handoffs must not enter the legacy session validation path.
+    // Enable only after institutional recovery and proof validation are wired.
+    if (!record || record.nativePolicyReference || !this.sessionHandoff || !this.canvasApi) {
       fail(403, serverMessage("server.seb.invalidLaunch"));
       return;
     }
