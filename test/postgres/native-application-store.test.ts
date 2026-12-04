@@ -40,3 +40,45 @@ it("enforces assignment scope and tenant foreign keys even in direct SQL", async
     code: "23503"
   });
 });
+
+it("initializes the built-in Zoom profile atomically and never overwrites an existing policy", async () => {
+  const { NativeApplicationCatalog } = await import("../../src/server/services/native-application-catalog.js");
+
+  const catalog = new NativeApplicationCatalog(store);
+  const root = "catalog-bootstrap";
+
+  expect((await Promise.all([catalog.initializeZoom(root, "42"), catalog.initializeZoom(root, "42")])).sort()).toEqual([
+    false,
+    true
+  ]);
+
+  const scope = {
+    rootAccountId: root,
+    courseId: "101",
+    contentId: "classicquiz_501"
+  };
+
+  expect((await catalog.resolve(scope)).revisions).toEqual([
+    {
+      profileId: "zoom-workplace",
+      revision: 1
+    }
+  ]);
+
+  await store.saveAssignment(root, {
+    profileId: "zoom-workplace",
+    revision: 1,
+    scopeType: "account",
+    courseId: "",
+    contentId: "",
+    policy: "blocked",
+    updatedByUserId: "42"
+  });
+
+  expect(await catalog.initializeZoom(root, "42")).toBe(false);
+
+  expect(await catalog.resolve(scope)).toEqual({
+    revisions: [],
+    policy: {}
+  });
+});

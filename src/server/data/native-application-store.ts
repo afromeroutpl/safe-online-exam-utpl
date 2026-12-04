@@ -22,6 +22,12 @@ export type NativeApplicationAssignmentRecord = {
 );
 
 export interface NativeApplicationStore {
+  initializeProfileIfAbsent(
+    rootAccountId: string,
+    profile: NativeApplicationCatalogRecord,
+    revision: NativeApplicationRevisionRecord,
+    assignment: NativeApplicationAssignmentRecord
+  ): Promise<boolean>;
   createProfile(rootAccountId: string, profile: NativeApplicationCatalogRecord): Promise<void>;
   listProfiles(rootAccountId: string): Promise<NativeApplicationCatalogRecord[]>;
   appendRevision(rootAccountId: string, revision: NativeApplicationRevisionRecord): Promise<void>;
@@ -83,4 +89,23 @@ export function validateStoredAssignment(rootAccountId: string, record: NativeAp
 
 function nonempty(value: string): boolean {
   return typeof value === "string" && value.trim().length > 0;
+}
+
+export function validateInitialNativeApplication(
+  rootAccountId: string,
+  profile: NativeApplicationCatalogRecord,
+  revision: NativeApplicationRevisionRecord,
+  assignment: NativeApplicationAssignmentRecord
+): void {
+  validateCatalogProfile(rootAccountId, profile);
+  validateStoredRevision(rootAccountId, revision);
+  validateStoredAssignment(rootAccountId, assignment);
+  if (
+    revision.profileId !== profile.profileId ||
+    assignment.profileId !== profile.profileId ||
+    assignment.scopeType !== "account" ||
+    assignment.revision !== revision.revision
+  ) {
+    throw new Error("Invalid initial native application references");
+  }
 }

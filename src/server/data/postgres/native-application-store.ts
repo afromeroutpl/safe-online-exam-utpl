@@ -4,6 +4,7 @@ import {
   type NativeApplicationCatalogRecord,
   type NativeApplicationRevisionRecord,
   type NativeApplicationAssignmentRecord,
+  validateInitialNativeApplication,
   validateCatalogProfile,
   validateStoredRevision,
   validateStoredAssignment
@@ -11,6 +12,50 @@ import {
 
 export class PostgresNativeApplicationStore implements NativeApplicationStore {
   constructor(private readonly database: PostgresDatabase) {}
+
+  async initializeProfileIfAbsent(
+    rootAccountId: string,
+    profile: NativeApplicationCatalogRecord,
+    revision: NativeApplicationRevisionRecord,
+    assignment: NativeApplicationAssignmentRecord
+  ): Promise<boolean> {
+    validateInitialNativeApplication(rootAccountId, profile, revision, assignment);
+    return this.database.withTransaction(async (client) => {
+      const inserted = (await client.query(
+        `INSERT INTO native_application_profiles (root_account_id, profile_id, name)
+         VALUES ($1, $2, $3) ON CONFLICT (root_account_id, profile_id) DO NOTHING RETURNING profile_id`,
+        [rootAccountId, profile.profileId, profile.name]
+      )) as { rows: unknown[] };
+      if (!inserted.rows.length) return false;
+      await client.query(
+        `INSERT INTO native_application_revisions (root_account_id, profile_id, revision, document, created_by_user_id)
+         VALUES ($1, $2, $3, $4::jsonb, $5)`,
+        [
+          rootAccountId,
+          revision.profileId,
+          revision.revision,
+          JSON.stringify(revision.document),
+          revision.createdByUserId
+        ]
+      );
+      await client.query(
+        `INSERT INTO native_application_assignments
+         (root_account_id, profile_id, revision, scope_type, course_id, content_id, policy, updated_by_user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          rootAccountId,
+          assignment.profileId,
+          assignment.revision,
+          assignment.scopeType,
+          assignment.courseId,
+          assignment.contentId,
+          assignment.policy,
+          assignment.updatedByUserId
+        ]
+      );
+      return true;
+    });
+  }
 
   async createProfile(rootAccountId: string, profile: NativeApplicationCatalogRecord): Promise<void> {
     validateCatalogProfile(rootAccountId, profile);

@@ -3,6 +3,7 @@ import {
   type NativeApplicationCatalogRecord,
   type NativeApplicationRevisionRecord,
   type NativeApplicationAssignmentRecord,
+  validateInitialNativeApplication,
   validateCatalogProfile,
   validateStoredRevision,
   validateStoredAssignment
@@ -24,6 +25,24 @@ export class InMemoryNativeApplicationStore implements NativeApplicationStore {
       this.accounts.set(rootAccountId, account);
     }
     return account;
+  }
+
+  async initializeProfileIfAbsent(
+    rootAccountId: string,
+    profile: NativeApplicationCatalogRecord,
+    revision: NativeApplicationRevisionRecord,
+    assignment: NativeApplicationAssignmentRecord
+  ): Promise<boolean> {
+    validateInitialNativeApplication(rootAccountId, profile, revision, assignment);
+    const account = this.account(rootAccountId);
+    if (account.profiles.has(profile.profileId)) return false;
+    const storedProfile = structuredClone(profile);
+    const storedRevision = { ...revision, document: JSON.parse(JSON.stringify(revision.document)) as unknown };
+    const storedAssignment = structuredClone(assignment);
+    account.profiles.set(profile.profileId, storedProfile);
+    account.revisions.set(JSON.stringify([revision.profileId, revision.revision]), storedRevision);
+    account.assignments.set(assignmentKey(assignment), storedAssignment);
+    return true;
   }
 
   async createProfile(rootAccountId: string, profile: NativeApplicationCatalogRecord): Promise<void> {
