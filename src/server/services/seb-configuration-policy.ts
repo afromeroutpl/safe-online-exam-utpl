@@ -47,67 +47,6 @@ export const MACOS_LOCKDOWN_SETTINGS: Readonly<Record<string, unknown>> = {
   minMacOSVersion: 10
 };
 
-// IMPLEMENTACIÓN ALEX ROMERO PARA HACER QUE FUNCINE ZOOM
-
-/**
- * UTPL - Permitted applications for remote supervision.
- * Windows proof of concept.
- */
-export const ZOOM_PERMITTED_PROCESSES = [
-  {
-    active: true,
-    os: 1,
-    title: "Zoom Workplace",
-    description: "Supervision remota UTPL",
-    executable: "Zoom.exe",
-    originalName: "Zoom",
-    path: "%APPDATA%\\Zoom\\bin",
-    identifier: "",
-    windowHandlingProcess: "",
-    autostart: false,
-    runInBackground: true,
-    iconInTaskbar: true,
-    allowUserToChooseApp: false,
-    strongKill: false,
-    arguments: []
-  },
-  {
-    active: true,
-    os: 1,
-    title: "Zoom Capture Host",
-    description: "Proceso auxiliar de Zoom",
-    executable: "cpthost.exe",
-    originalName: "CptHost.exe",
-    path: "%APPDATA%\\Zoom\\bin",
-    identifier: "",
-    windowHandlingProcess: "",
-    autostart: false,
-    runInBackground: true,
-    iconInTaskbar: false,
-    allowUserToChooseApp: false,
-    strongKill: false,
-    arguments: []
-  }
-];
-
-/**
- * UTPL - Override the default prohibition of Zoom
- * for supervised assessments only.
- */
-export const ZOOM_PROHIBITED_PROCESS_OVERRIDES = [
-  {
-    active: false,
-    currentUser: false,
-    description: "",
-    executable: "Zoom.exe",
-    identifier: "",
-    originalName: "Zoom.exe",
-    os: 1,
-    strongKill: false,
-    user: ""
-  }
-];
-
 // Do not rely on client-version defaults for controls that define the exam
 // boundary. Unknown keys are ignored by clients on other platforms, while the
 // overlapping legacy/current keys keep the policy fail-closed across supported

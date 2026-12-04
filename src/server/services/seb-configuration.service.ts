@@ -24,12 +24,11 @@ import {
   requireSebPasswordForConfiguration
 } from "./seb-password-policy.js";
 
-//ALEX ROMERO
+import { resolveNativeApplicationPolicy } from "./native-application-policy.js";
+import { DEFAULT_NATIVE_APPLICATION_PROFILES } from "./native-application-profiles.js";
 
 import {
   ASSESSMENT_LOCKDOWN_SETTINGS,
-  ZOOM_PERMITTED_PROCESSES,
-  ZOOM_PROHIBITED_PROCESS_OVERRIDES,
   browserExamKey,
   buildAllowlistRules,
   buildSetupCheckAllowlistRules,
@@ -100,13 +99,7 @@ export class SebConfigurationService implements OnModuleInit {
       ...(configKeySalt ? { configKeySalt } : {}),
       ...ASSESSMENT_LOCKDOWN_SETTINGS,
 
-      // UTPL - Zoom supervision proof of concept.
-      // UTPL - Remote supervision policy.
-      permittedProcesses: ZOOM_PERMITTED_PROCESSES,
-      prohibitedProcesses: ZOOM_PROHIBITED_PROCESS_OVERRIDES,
-      createNewDesktop: false,
-      killExplorerShell: true,
-      allowScreenSharing: true,
+      ...resolveNativeApplicationPolicy(DEFAULT_NATIVE_APPLICATION_PROFILES),
 
       allowQuit: true,
       ignoreQuitPassword: false,
