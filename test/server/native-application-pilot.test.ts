@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as plist from "plist";
 import type { Request, Response } from "express";
-import { AppConfig, loadConfigFromEnv } from "../../src/server/config/app-config.js";
+import { AppConfig, isNativeApplicationPilotCourse, loadConfigFromEnv } from "../../src/server/config/app-config.js";
 import { AdminController } from "../../src/server/controllers/admin.controller.js";
 import { SebController } from "../../src/server/controllers/seb.controller.js";
 import { createInMemoryRepositories, type RepositoryProvider } from "../../src/server/data/repositories.js";
@@ -196,9 +196,30 @@ describe("Native application institutional pilot", () => {
     expect(
       loadConfigFromEnv({ SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS: "101, 102,101" }).seb.nativeApplicationPilotCourses
     ).toEqual(["101", "102"]);
-    expect(() => loadConfigFromEnv({ SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS: "all" })).toThrow(
+    expect(() => loadConfigFromEnv({ SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS: "all,101" })).toThrow(
       "numeric Canvas course IDs"
     );
+  });
+
+  it("enables all numeric courses only with the explicit all setting", () => {
+    const seb = loadConfigFromEnv({ SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS: "all" }).seb;
+    expect(isNativeApplicationPilotCourse(seb, "101")).toBe(true);
+    expect(isNativeApplicationPilotCourse(seb, "92698")).toBe(true);
+    expect(isNativeApplicationPilotCourse(seb, "invalid")).toBe(false);
+    expect(isNativeApplicationPilotCourse(loadConfigFromEnv({}).seb, "101")).toBe(false);
+  });
+
+  it("issues a protected launch in all mode", async () => {
+    vi.stubEnv("SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS", "all");
+    const f = await fixture();
+    const downloaded = await f.download(await f.issue());
+    expect(downloaded.status).toHaveBeenCalledWith(200);
+    await f.catalog.setZoomPolicy(rootAccountId, "99", "blocked");
+    const blocked = await f.download(await f.issue());
+    expect(blocked.status).toHaveBeenCalledWith(200);
+    expect(plist.parse((blocked.send.mock.calls[0][0] as Buffer).toString("utf8"))).toMatchObject({
+      allowScreenSharing: false
+    });
   });
 
   it.each(["classicquiz_501", "newquiz:101:501"])("completes the full delegated launch for %s", async (contentId) => {

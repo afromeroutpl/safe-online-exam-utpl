@@ -5,7 +5,7 @@ import type { Request, Response } from "express";
 import { regenerateSession, saveSession } from "../http/session-lifecycle.js";
 import type { ContentSebSetting, ExternalToolConfig, QuizSebSetting } from "../../shared/models.js";
 import { parseNewQuizContentId, urlRuleShortcutPayloads } from "../../shared/models.js";
-import { AppConfig } from "../config/app-config.js";
+import { AppConfig, isNativeApplicationPilotCourse } from "../config/app-config.js";
 import { RepositoryProvider } from "../data/repositories.js";
 import { NativeApplicationCatalog } from "../services/native-application-catalog.js";
 import {
@@ -1792,7 +1792,7 @@ export class SebController {
   }
 
   private usesNativeApplicationPilot(courseId: string): boolean {
-    return this.config.value?.seb?.nativeApplicationPilotCourses?.includes(courseId) === true;
+    return isNativeApplicationPilotCourse(this.config.value?.seb, courseId);
   }
 
   private nativeLaunchDependencies() {

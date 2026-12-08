@@ -6,7 +6,7 @@ import type { Request, Response } from "express";
 import { regenerateSession, saveSession } from "../http/session-lifecycle.js";
 import type { ContentSebSetting, LtiLaunchData, QuizSebSetting } from "../../shared/models.js";
 import { isInstructor, isStudent, parseNewQuizContentId } from "../../shared/models.js";
-import { AppConfig } from "../config/app-config.js";
+import { AppConfig, isNativeApplicationPilotCourse } from "../config/app-config.js";
 import { createActionToken, createAdminActionToken, createSebConfigGrantActionToken } from "../http/action-token.js";
 import { renderAppShell, renderFallbackHtml } from "../http/app-shell.js";
 import { toCourseDefaultsView, toSebSettingView } from "../http/seb-response.js";
@@ -579,7 +579,7 @@ export class LtiController {
           hasApiAuthorization,
           courseDefaults: toCourseDefaultsView(courseDefaults, this.config.value.seb.defaultQuitPassword),
           showSetupWizard: !courseDefaults.setupCompleted,
-          nativeApplicationPilot: this.config.value.seb.nativeApplicationPilotCourses?.includes(courseId) === true,
+          nativeApplicationPilot: isNativeApplicationPilotCourse(this.config.value.seb, courseId),
           onboarding: {
             canvasConnection: "connected",
             courseSecurityReady:

@@ -7,6 +7,7 @@ type PilotPolicy = "required" | "optional" | "blocked";
 interface PilotState {
   policy: PilotPolicy | null;
   courseIds: string[];
+  allCourses: boolean;
 }
 
 export function NativeApplicationPilotPanel({ authToken }: { authToken?: string }) {
@@ -19,7 +20,8 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
     let current = true;
     requestJson(endpoint)
       .then((body) => {
-        if (current) setState({ policy: body.policy, courseIds: body.courseIds || [] });
+        if (current)
+          setState({ policy: body.policy, courseIds: body.courseIds || [], allCourses: body.allCourses === true });
       })
       .catch((value) => {
         if (current) setError(errorMessage(value, t("admin.nativePilot.error")));
@@ -46,7 +48,7 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
           : {}),
         ...(policy ? { body: JSON.stringify({ policy, confirmNoActiveAssessments: confirmed }) } : {})
       });
-      setState({ policy: body.policy, courseIds: body.courseIds || [] });
+      setState({ policy: body.policy, courseIds: body.courseIds || [], allCourses: body.allCourses === true });
       setConfirmed(false);
     } catch (value) {
       setError(errorMessage(value, t("admin.nativePilot.error")));
@@ -91,6 +93,7 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
                   ? t("admin.nativePilot.optional")
                   : t("admin.nativePilot.uninitialized")}
           </p>
+          {state.allCourses && <p>{t("admin.nativePilot.allCourses")}</p>}
           <p>
             {state.courseIds.length
               ? `${t("admin.nativePilot.courses")}: ${state.courseIds.join(", ")}`

@@ -692,10 +692,20 @@ function isDatabaseSslMode(value: string | undefined): value is DatabaseSslMode 
   return value !== undefined && ["disable", "require", "verify-ca", "verify-full"].includes(value);
 }
 
+export function isNativeApplicationPilotCourse(seb: AppConfigSnapshot["seb"] | undefined, courseId: string): boolean {
+  return (
+    seb?.nativeApplicationPilotCourses?.includes(courseId) === true ||
+    (seb?.nativeApplicationPilotCourses?.includes("all") === true && /^[1-9][0-9]*$/u.test(courseId))
+  );
+}
+
 function nativeApplicationPilotCourses(value?: string): string[] {
   const courses = splitList(value);
+  if (courses.length === 1 && courses[0] === "all") return ["all"];
   if (courses.some((course) => !/^[1-9][0-9]*$/u.test(course))) {
-    throw new Error("SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS must contain numeric Canvas course IDs");
+    throw new Error(
+      "SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS must contain numeric Canvas course IDs or the single value all"
+    );
   }
   return [...new Set(courses)];
 }

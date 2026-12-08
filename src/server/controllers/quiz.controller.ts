@@ -18,7 +18,7 @@ import { RepositoryProvider } from "../data/repositories.js";
 import { isCanvasRestUserId, isVerifiedInstructor } from "../security/verified-lti-principal.js";
 import { NativeApplicationCatalog } from "../services/native-application-catalog.js";
 import { verifyNativeApplicationCourse } from "../services/native-application-launch-policy.js";
-import { AppConfig } from "../config/app-config.js";
+import { AppConfig, isNativeApplicationPilotCourse } from "../config/app-config.js";
 import { apiError } from "../http/api-error.js";
 import { serverMessage } from "../http/server-i18n.js";
 import { toCourseDefaultsView, toSebSettingView } from "../http/seb-response.js";
@@ -114,7 +114,7 @@ export class QuizController {
     const principal = this.authorization.requireInstructorForCourse(request, courseId, mutation);
     const rootAccountId = principal.custom.canvas_root_account_id;
     if (
-      !this.config.value.seb.nativeApplicationPilotCourses?.includes(courseId) ||
+      !isNativeApplicationPilotCourse(this.config.value.seb, courseId) ||
       !this.repositories ||
       !isVerifiedInstructor(principal) ||
       !isCanvasRestUserId(rootAccountId) ||

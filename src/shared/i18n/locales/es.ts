@@ -31,6 +31,8 @@ export const es = {
   "admin.nativePilot.optional": "Opcional",
   "admin.nativePilot.uninitialized": "Catálogo sin inicializar",
   "admin.nativePilot.courses": "Cursos piloto vinculados",
+  "admin.nativePilot.allCourses":
+    "Todos los cursos habilitados; se mantiene el requisito de vinculación administrativa.",
   "admin.nativePilot.inactive": "No hay cursos piloto vinculados configurados.",
   "admin.nativePilot.confirm": "Confirmo que no hay evaluaciones piloto en curso ni próximas a iniciar.",
   "admin.nativePilot.initialize": "Inicializar perfil de Zoom",

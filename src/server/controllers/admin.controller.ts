@@ -331,23 +331,28 @@ export class AdminController {
   private async nativeApplicationPilotView(principal: VerifiedAccountAdminPrincipal): Promise<Record<string, unknown>> {
     const catalog = new NativeApplicationCatalog(this.repositories.value.nativeApplications);
     const policy = await catalog.getZoomPolicy(principal.rootAccountId);
-    const courseIds = this.config.value.seb.nativeApplicationPilotCourses || [];
-    const connections = await Promise.all(
-      courseIds.map((courseId) =>
-        this.repositories.value.adminCourseConnections.get(`${principal.rootAccountId}:${courseId}`)
-      )
-    );
+    const configured = this.config.value.seb.nativeApplicationPilotCourses || [];
+    const allCourses = configured.includes("all");
+    const connections = allCourses
+      ? await this.repositories.value.adminCourseConnections.find([
+          { field: "rootAccountId", op: "==", value: principal.rootAccountId }
+        ])
+      : await Promise.all(
+          configured.map((courseId) =>
+            this.repositories.value.adminCourseConnections.get(`${principal.rootAccountId}:${courseId}`)
+          )
+        );
     return {
       success: true,
       policy,
-      courseIds: courseIds.filter((courseId, index) => {
-        const connection = connections[index];
-        return (
-          connection?.rootAccountId === principal.rootAccountId &&
-          connection.courseId === courseId &&
-          connection.canvasOrigin === this.config.getCanvasDomain()
-        );
-      })
+      allCourses,
+      courseIds: connections.flatMap((connection, index) =>
+        connection?.rootAccountId === principal.rootAccountId &&
+        (allCourses || connection.courseId === configured[index]) &&
+        connection.canvasOrigin === this.config.getCanvasDomain()
+          ? [connection.courseId]
+          : []
+      )
     };
   }
 
