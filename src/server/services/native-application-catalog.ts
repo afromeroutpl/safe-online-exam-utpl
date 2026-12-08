@@ -69,6 +69,52 @@ export class NativeApplicationCatalog {
     });
   }
 
+  async getZoomSelection(rootAccountId: string, courseId: string, contentId: string) {
+    const policy = await this.getZoomPolicy(rootAccountId);
+    const entries = await this.store.listAssignments(rootAccountId);
+    const course = entries.find(
+      (entry) =>
+        entry.profileId === ZOOM_APPLICATION_PROFILE.id && entry.scopeType === "course" && entry.courseId === courseId
+    );
+    const assessment = entries.find(
+      (entry) =>
+        entry.profileId === ZOOM_APPLICATION_PROFILE.id &&
+        entry.scopeType === "assessment" &&
+        entry.courseId === courseId &&
+        entry.contentId === contentId
+    );
+    return {
+      policy,
+      course: course?.policy ?? "inherit",
+      assessment: assessment?.policy ?? "inherit",
+      enabled: policy === "required" || (policy === "optional" && (assessment ?? course)?.policy === "selected")
+    };
+  }
+
+  async setZoomSelection(
+    rootAccountId: string,
+    courseId: string,
+    contentId: string,
+    actorId: string,
+    selection: "inherit" | "selected" | "excluded"
+  ): Promise<void> {
+    if ((await this.getZoomPolicy(rootAccountId)) !== "optional") throw new Error("Zoom is not optional");
+    if (!["inherit", "selected", "excluded"].includes(selection))
+      throw new Error("Invalid native application selection");
+    const common = {
+      profileId: ZOOM_APPLICATION_PROFILE.id,
+      courseId,
+      revision: null,
+      updatedByUserId: actorId,
+      policy: selection === "selected" ? ("selected" as const) : ("excluded" as const)
+    };
+    const record = contentId
+      ? { ...common, scopeType: "assessment" as const, contentId }
+      : { ...common, scopeType: "course" as const, contentId: "" as const };
+    if (selection === "inherit") await this.store.clearScopedAssignment(rootAccountId, record);
+    else await this.store.saveAssignment(rootAccountId, record);
+  }
+
   private async requireTrustedZoomRevision(rootAccountId: string, revisionNumber: number): Promise<void> {
     const revisions = await this.store.listRevisions(rootAccountId, ZOOM_APPLICATION_PROFILE.id);
     const revision = revisions.find((record) => record.revision === revisionNumber);

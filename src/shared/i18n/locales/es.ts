@@ -1,6 +1,20 @@
 import type { TranslationCatalog } from "../types.js";
 
 export const es = {
+  "admin.nativePilot.makeOptional": "Hacer Zoom opcional",
+  "server.quiz.nativeSelectionInvalid": "Selección de aplicación inválida.",
+  "server.quiz.nativeSelectionLocked": "La política institucional de aplicaciones no es opcional.",
+  "server.quiz.nativeSelectionUnavailable": "No se pudo verificar el contexto institucional del curso.",
+  "instructor.nativeSelection.title": "Aplicaciones autorizadas",
+  "instructor.nativeSelection.course": "Configuración del curso",
+  "instructor.nativeSelection.inherit": "Heredar configuración",
+  "instructor.nativeSelection.selected": "Permitir Zoom",
+  "instructor.nativeSelection.excluded": "Excluir Zoom",
+  "instructor.nativeSelection.enabled": "Política efectiva: Zoom permitido",
+  "instructor.nativeSelection.disabled": "Política efectiva: Zoom no permitido",
+  "instructor.nativeSelection.save": "Guardar selección de aplicaciones",
+  "instructor.nativeSelection.error": "No se pudo consultar o guardar la política de aplicaciones.",
+  "instructor.nativeSelection.saved": "Selección de aplicaciones guardada.",
   "server.admin.nativePilotConfirmRequired": "Confirma que no hay evaluaciones piloto en curso ni próximas a iniciar.",
   "server.seb.nativePilotUnavailable":
     "No se pudo verificar la política institucional de aplicaciones. Vuelve a abrir la evaluación o contacta al administrador.",

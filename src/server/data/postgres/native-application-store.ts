@@ -115,6 +115,18 @@ export class PostgresNativeApplicationStore implements NativeApplicationStore {
     );
   }
 
+  async clearScopedAssignment(
+    rootAccountId: string,
+    record: Extract<NativeApplicationAssignmentRecord, { revision: null }>
+  ): Promise<void> {
+    validateStoredAssignment(rootAccountId, record);
+    if (record.revision !== null) throw new Error("Cannot clear an institutional assignment");
+    await this.database.query(
+      "DELETE FROM native_application_assignments WHERE root_account_id = $1 AND profile_id = $2 AND scope_type = $3 AND course_id = $4 AND content_id = $5 AND revision IS NULL",
+      [rootAccountId, record.profileId, record.scopeType, record.courseId, record.contentId]
+    );
+  }
+
   async listAssignments(rootAccountId: string): Promise<NativeApplicationAssignmentRecord[]> {
     return (
       await this.database.query<NativeApplicationAssignmentRecord>(

@@ -29,7 +29,7 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
     };
   }, []);
 
-  async function perform(path: string, method: "GET" | "POST" | "PUT", policy?: "required" | "blocked") {
+  async function perform(path: string, method: "GET" | "POST" | "PUT", policy?: PilotPolicy) {
     setBusy(true);
     setError("");
     try {
@@ -123,6 +123,14 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
                   onClick={() => void perform("/zoom", "PUT", "required")}
                 >
                   {t("admin.nativePilot.enable")}
+                </button>
+                <button
+                  className="button secondary compact"
+                  type="button"
+                  disabled={busy || !confirmed || state.policy === "optional"}
+                  onClick={() => void perform("/zoom", "PUT", "optional")}
+                >
+                  {t("admin.nativePilot.makeOptional")}
                 </button>
                 <button
                   className="button secondary compact"

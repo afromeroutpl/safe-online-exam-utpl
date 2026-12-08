@@ -14,6 +14,10 @@ import {
   parseNewQuizContentId,
   urlRulesToAllowedEntries
 } from "../../shared/models.js";
+import { RepositoryProvider } from "../data/repositories.js";
+import { isCanvasRestUserId, isVerifiedInstructor } from "../security/verified-lti-principal.js";
+import { NativeApplicationCatalog } from "../services/native-application-catalog.js";
+import { verifyNativeApplicationCourse } from "../services/native-application-launch-policy.js";
 import { AppConfig } from "../config/app-config.js";
 import { apiError } from "../http/api-error.js";
 import { serverMessage } from "../http/server-i18n.js";
@@ -53,8 +57,97 @@ export class QuizController {
     private readonly assessments: AssessmentService,
     private readonly courseSettings: CourseSettingsService,
     private readonly authorization: AssessmentAuthorizationService,
-    private readonly canvasApi: CanvasApiService
+    private readonly canvasApi: CanvasApiService,
+    private readonly repositories?: RepositoryProvider
   ) {}
+
+  @Get("/course/:courseId/native-applications")
+  async getNativeApplicationSelection(
+    @Req() request: Request,
+    @Param("courseId") courseId: string,
+    @Query("contentId") contentId?: string
+  ): Promise<Record<string, unknown>> {
+    if (contentId !== undefined && typeof contentId !== "string")
+      return apiError(400, serverMessage("server.quiz.nativeSelectionInvalid"));
+    const context = await this.nativeSelectionContext(request, courseId, contentId, false);
+    return {
+      success: true,
+      ...(await context.catalog.getZoomSelection(context.rootAccountId, courseId, context.contentId))
+    };
+  }
+
+  @Put("/course/:courseId/native-applications")
+  async saveNativeApplicationSelection(
+    @Req() request: Request,
+    @Param("courseId") courseId: string,
+    @Body() body: unknown
+  ): Promise<Record<string, unknown>> {
+    const input = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+    if (input.selection !== "inherit" && input.selection !== "selected" && input.selection !== "excluded")
+      return apiError(400, serverMessage("server.quiz.nativeSelectionInvalid"));
+    if (input.contentId !== undefined && typeof input.contentId !== "string")
+      return apiError(400, serverMessage("server.quiz.nativeSelectionInvalid"));
+    const context = await this.nativeSelectionContext(request, courseId, input.contentId, true);
+    if (input.confirmNoActiveAssessments !== true)
+      return apiError(400, serverMessage("server.admin.nativePilotConfirmRequired"));
+    if ((await context.catalog.getZoomPolicy(context.rootAccountId)) !== "optional")
+      return apiError(409, serverMessage("server.quiz.nativeSelectionLocked"));
+    await context.catalog.setZoomSelection(
+      context.rootAccountId,
+      courseId,
+      context.contentId,
+      context.actorId,
+      input.selection
+    );
+    return {
+      success: true,
+      ...(await context.catalog.getZoomSelection(context.rootAccountId, courseId, context.contentId))
+    };
+  }
+
+  private async nativeSelectionContext(
+    request: Request,
+    courseId: string,
+    contentId: string | undefined,
+    mutation: boolean
+  ) {
+    const principal = this.authorization.requireInstructorForCourse(request, courseId, mutation);
+    const rootAccountId = principal.custom.canvas_root_account_id;
+    if (
+      !this.config.value.seb.nativeApplicationPilotCourses?.includes(courseId) ||
+      !this.repositories ||
+      !isVerifiedInstructor(principal) ||
+      !isCanvasRestUserId(rootAccountId) ||
+      principal.custom.canvas_course_id !== courseId ||
+      (principal.rootAccountId !== undefined && principal.rootAccountId !== rootAccountId)
+    ) {
+      return apiError(403, serverMessage("server.quiz.nativeSelectionUnavailable"));
+    }
+    const canonicalId = contentId
+      ? (await this.authorization.requireInstructorForAssessment(request, courseId, contentId, mutation)).assessment.id
+      : "";
+    try {
+      await verifyNativeApplicationCourse(
+        { connections: this.repositories.value.adminCourseConnections, canvas: this.canvasApi },
+        rootAccountId,
+        courseId
+      );
+      if (
+        mutation &&
+        !(await this.canvasApi.getInstructorCourses(principal.canvasUserId)).some((course) => course.id === courseId)
+      ) {
+        throw new Error("Current Canvas instructor access is unavailable");
+      }
+    } catch {
+      return apiError(403, serverMessage("server.quiz.nativeSelectionUnavailable"));
+    }
+    return {
+      rootAccountId,
+      actorId: principal.canvasUserId,
+      contentId: canonicalId,
+      catalog: new NativeApplicationCatalog(this.repositories.value.nativeApplications)
+    };
+  }
 
   @Post("/course/:courseId/refresh")
   async refresh(@Req() request: Request, @Param("courseId") courseId: string): Promise<Record<string, unknown>> {

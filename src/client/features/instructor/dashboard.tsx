@@ -1,3 +1,4 @@
+import { NativeApplicationSelectionPanel } from "./native-application-selection.js";
 import { formatMessage } from "../../lib/i18n-format.js";
 import { getLocale, t } from "../../lib/i18n.js";
 import { BookOpen, ExternalLink, Lock, RefreshCw, Search, Settings, Shield, ShieldCheck, Unlock } from "lucide-react";
@@ -273,6 +274,9 @@ export function TeacherDashboard({ data }: { data: Record<string, any> }) {
 
       {recovery && <RecoveryNotice recovery={recovery} onDismiss={() => setRecovery(null)} />}
 
+      {data.nativeApplicationPilot === true && (
+        <NativeApplicationSelectionPanel courseId={data.courseId} authToken={data.authToken} items={items} />
+      )}
       <section className="work-surface assessment-surface">
         <div className="list-header">
           <div>

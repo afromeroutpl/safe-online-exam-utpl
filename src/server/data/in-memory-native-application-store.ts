@@ -87,6 +87,15 @@ export class InMemoryNativeApplicationStore implements NativeApplicationStore {
     account.assignments.set(assignmentKey(record), structuredClone(record));
   }
 
+  async clearScopedAssignment(
+    rootAccountId: string,
+    record: Extract<NativeApplicationAssignmentRecord, { revision: null }>
+  ): Promise<void> {
+    validateStoredAssignment(rootAccountId, record);
+    if (record.revision !== null) throw new Error("Cannot clear an institutional assignment");
+    this.accounts.get(rootAccountId)?.assignments.delete(assignmentKey(record));
+  }
+
   async listAssignments(rootAccountId: string): Promise<NativeApplicationAssignmentRecord[]> {
     return [...(this.accounts.get(rootAccountId)?.assignments.values() ?? [])]
       .sort((left, right) => compare(assignmentKey(left), assignmentKey(right)))

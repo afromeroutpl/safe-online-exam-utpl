@@ -1,4 +1,18 @@
 export const en = {
+  "admin.nativePilot.makeOptional": "Make Zoom optional",
+  "server.quiz.nativeSelectionInvalid": "Invalid application selection.",
+  "server.quiz.nativeSelectionLocked": "The institutional application policy is not optional.",
+  "server.quiz.nativeSelectionUnavailable": "The institutional course context could not be verified.",
+  "instructor.nativeSelection.title": "Authorized applications",
+  "instructor.nativeSelection.course": "Course defaults",
+  "instructor.nativeSelection.inherit": "Inherit default",
+  "instructor.nativeSelection.selected": "Allow Zoom",
+  "instructor.nativeSelection.excluded": "Exclude Zoom",
+  "instructor.nativeSelection.enabled": "Effective policy: Zoom allowed",
+  "instructor.nativeSelection.disabled": "Effective policy: Zoom not allowed",
+  "instructor.nativeSelection.save": "Save application selection",
+  "instructor.nativeSelection.error": "Could not load or save application policy.",
+  "instructor.nativeSelection.saved": "Application selection saved.",
   "server.admin.nativePilotConfirmRequired": "Confirm that no pilot assessments are in progress or about to start.",
   "server.seb.nativePilotUnavailable":
     "The institutional application policy could not be verified. Reopen the assessment or contact your administrator.",

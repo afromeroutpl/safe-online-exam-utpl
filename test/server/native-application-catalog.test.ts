@@ -71,6 +71,30 @@ describe("Native application catalog", () => {
     expect((await catalog.resolve({ ...scope, contentId: "classicquiz_502" })).revisions).toHaveLength(1);
     expect((await catalog.resolve({ ...scope, courseId: "102" })).revisions).toHaveLength(0);
   });
+  it("allows only optional selections, including returning an assessment to course inheritance", async () => {
+    const { catalog } = await setup();
+    await expect(catalog.setZoomSelection(scope.rootAccountId, scope.courseId, "", "43", "excluded")).rejects.toThrow(
+      "not optional"
+    );
+    await catalog.setZoomPolicy(scope.rootAccountId, "42", "optional");
+    await catalog.setZoomSelection(scope.rootAccountId, scope.courseId, "", "43", "selected");
+    await catalog.setZoomSelection(scope.rootAccountId, scope.courseId, scope.contentId, "43", "excluded");
+    expect(await catalog.getZoomSelection(scope.rootAccountId, scope.courseId, scope.contentId)).toMatchObject({
+      course: "selected",
+      assessment: "excluded",
+      enabled: false
+    });
+    await catalog.setZoomSelection(scope.rootAccountId, scope.courseId, scope.contentId, "43", "inherit");
+    expect(await catalog.getZoomSelection(scope.rootAccountId, scope.courseId, scope.contentId)).toMatchObject({
+      assessment: "inherit",
+      enabled: true
+    });
+    await catalog.setZoomPolicy(scope.rootAccountId, "42", "blocked");
+    expect((await catalog.resolve(scope)).revisions).toHaveLength(0);
+    await expect(
+      catalog.setZoomSelection(scope.rootAccountId, scope.courseId, scope.contentId, "43", "selected")
+    ).rejects.toThrow("not optional");
+  });
   it("rejects uninitialized accounts without falling back to Zoom", async () => {
     const { catalog } = await setup();
     await expect(catalog.resolve({ ...scope, rootAccountId: "root-2" })).rejects.toThrow("not initialized");

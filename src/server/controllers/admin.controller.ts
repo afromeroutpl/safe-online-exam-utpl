@@ -298,8 +298,7 @@ export class AdminController {
     const principal = await this.requireNativeApplicationAdministrator(request);
     const input = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
     const policy = input.policy;
-    // Optional selection is reserved until the teacher UI is implemented.
-    if (policy !== "required" && policy !== "blocked")
+    if (policy !== "required" && policy !== "optional" && policy !== "blocked")
       return apiError(400, serverMessage("server.admin.nativePilotPolicyInvalid"));
     if (input.confirmNoActiveAssessments !== true)
       return apiError(400, serverMessage("server.admin.nativePilotConfirmRequired"));

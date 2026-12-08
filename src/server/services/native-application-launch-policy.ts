@@ -49,6 +49,24 @@ export async function resolveVerifiedNativeApplicationSnapshot(
   ) {
     throw new Error("Invalid native application launch scope");
   }
+  await verifyNativeApplicationCourse(dependencies, rootAccountId, courseId);
+  const assessment = await dependencies.assessments.getAssessmentRecord(contentId);
+  if (!assessment || assessment.id !== contentId || assessment.courseId !== courseId) {
+    throw new Error("Native application assessment/course mismatch");
+  }
+  const verifiedScope = { rootAccountId, courseId, contentId };
+  // Bootstrap is an administrative action; never initialize the catalog here.
+  return new NativeApplicationSnapshot(verifiedScope, await dependencies.catalog.resolve(verifiedScope));
+}
+
+export async function verifyNativeApplicationCourse(
+  dependencies: Pick<LaunchPolicyDependencies, "connections" | "canvas">,
+  rootAccountId: string,
+  courseId: string
+): Promise<void> {
+  if (!isCanvasRestUserId(rootAccountId) || !isCanvasRestUserId(courseId)) {
+    throw new Error("Invalid native application course scope");
+  }
   const id = `${rootAccountId}:${courseId}`;
   const connection = await dependencies.connections.get(id);
   if (
@@ -70,13 +88,6 @@ export async function resolveVerifiedNativeApplicationSnapshot(
   if (course.id !== courseId || course.rootAccountId !== rootAccountId) {
     throw new Error("Native application course/account mismatch");
   }
-  const assessment = await dependencies.assessments.getAssessmentRecord(contentId);
-  if (!assessment || assessment.id !== contentId || assessment.courseId !== courseId) {
-    throw new Error("Native application assessment/course mismatch");
-  }
-  const verifiedScope = { rootAccountId, courseId, contentId };
-  // Bootstrap is an administrative action; never initialize the catalog here.
-  return new NativeApplicationSnapshot(verifiedScope, await dependencies.catalog.resolve(verifiedScope));
 }
 
 // Recover the same effective policy from server-side grant metadata. Reject a

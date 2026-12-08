@@ -99,6 +99,22 @@ export function nativeApplicationStoreContract(getStore: () => NativeApplication
       expect(await store.listAssignments("missing")).toEqual([]);
     });
 
+    it("clears only the exact lower-scope assignment", async () => {
+      const store = await seed("clear-scope");
+      await store.saveAssignment("clear-scope", account);
+      await store.saveAssignment("clear-scope", course);
+      await store.saveAssignment("clear-scope", assessment);
+      await store.clearScopedAssignment(
+        "other-root",
+        assessment as Extract<NativeApplicationAssignmentRecord, { revision: null }>
+      );
+      expect(await store.listAssignments("clear-scope")).toHaveLength(3);
+      await store.clearScopedAssignment(
+        "clear-scope",
+        assessment as Extract<NativeApplicationAssignmentRecord, { revision: null }>
+      );
+      expect(await store.listAssignments("clear-scope")).toEqual([account, course]);
+    });
     it("rejects unknown revisions and invalid scope combinations", async () => {
       const store = await seed("scope-validation");
       await expect(store.saveAssignment("scope-validation", { ...account, revision: 99 })).rejects.toThrow();

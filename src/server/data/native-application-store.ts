@@ -33,6 +33,10 @@ export interface NativeApplicationStore {
   appendRevision(rootAccountId: string, revision: NativeApplicationRevisionRecord): Promise<void>;
   listRevisions(rootAccountId: string, profileId: string): Promise<NativeApplicationRevisionRecord[]>;
   saveAssignment(rootAccountId: string, assignment: NativeApplicationAssignmentRecord): Promise<void>;
+  clearScopedAssignment(
+    rootAccountId: string,
+    record: Extract<NativeApplicationAssignmentRecord, { revision: null }>
+  ): Promise<void>;
   listAssignments(rootAccountId: string): Promise<NativeApplicationAssignmentRecord[]>;
 }
 

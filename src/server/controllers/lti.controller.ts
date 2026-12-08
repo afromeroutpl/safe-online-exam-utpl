@@ -579,6 +579,7 @@ export class LtiController {
           hasApiAuthorization,
           courseDefaults: toCourseDefaultsView(courseDefaults, this.config.value.seb.defaultQuitPassword),
           showSetupWizard: !courseDefaults.setupCompleted,
+          nativeApplicationPilot: this.config.value.seb.nativeApplicationPilotCourses?.includes(courseId) === true,
           onboarding: {
             canvasConnection: "connected",
             courseSecurityReady:

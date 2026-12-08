@@ -226,6 +226,30 @@ describe("Native application institutional pilot", () => {
     expect(await f.proofs.getExitGrant(String(released.exitGrant), courseId, publicId)).toBeTruthy();
   });
 
+  it.each(["classicquiz_501", "newquiz:101:501"])(
+    "uses teacher optional selection in generated SEB configuration for %s",
+    async (contentId) => {
+      const f = await fixture(contentId);
+      await f.catalog.setZoomPolicy(rootAccountId, "99", "optional");
+      await f.catalog.setZoomSelection(rootAccountId, courseId, "", "42", "selected");
+      await f.catalog.setZoomSelection(rootAccountId, courseId, contentId, "42", "excluded");
+      const restricted = await f.download(await f.issue());
+      expect(restricted.status).toHaveBeenCalledWith(200);
+      expect(plist.parse((restricted.send.mock.calls[0][0] as Buffer).toString("utf8"))).toMatchObject({
+        allowScreenSharing: false
+      });
+      await f.catalog.setZoomSelection(rootAccountId, courseId, contentId, "42", "inherit");
+      const allowed = await f.download(await f.issue());
+      expect(allowed.status).toHaveBeenCalledWith(200);
+      const buffer = allowed.send.mock.calls[0][0] as Buffer;
+      expect(plist.parse(buffer.toString("utf8"))).toMatchObject({ allowScreenSharing: true });
+      const started = await f.start(buffer);
+      expect(started.response.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+      const proof = await f.prove(started.configKey);
+      expect(await f.release(String(proof.proofToken))).toMatchObject({ success: true, accessCode: "ACCESS-CODE" });
+    }
+  );
+
   it("renders the restrictive configuration when Zoom is blocked", async () => {
     const f = await fixture();
     await f.catalog.setZoomPolicy(rootAccountId, "99", "blocked");
@@ -304,6 +328,12 @@ describe("Native application institutional pilot", () => {
     await expect(controller.setNativeApplicationPilotPolicy(request, { policy: "optional" })).rejects.toMatchObject({
       status: 400
     });
+    expect(
+      await controller.setNativeApplicationPilotPolicy(request, {
+        policy: "optional",
+        confirmNoActiveAssessments: true
+      })
+    ).toMatchObject({ policy: "optional" });
     await expect(controller.setNativeApplicationPilotPolicy(request, { policy: "blocked" })).rejects.toMatchObject({
       status: 400
     });

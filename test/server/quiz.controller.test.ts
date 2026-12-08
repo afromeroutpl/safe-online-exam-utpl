@@ -1,5 +1,7 @@
 import { HttpException } from "@nestjs/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createInMemoryRepositories, type RepositoryProvider } from "../../src/server/data/repositories.js";
+import { NativeApplicationCatalog } from "../../src/server/services/native-application-catalog.js";
 import { QuizController } from "../../src/server/controllers/quiz.controller.js";
 import { createActionToken } from "../../src/server/http/action-token.js";
 import { AssessmentAuthorizationService } from "../../src/server/services/assessment-authorization.service.js";
@@ -72,6 +74,84 @@ describe("QuizController", () => {
       authorization,
       canvasApi as any
     );
+  });
+
+  it("authorizes optional Zoom selection only for the verified pilot instructor and assessment", async () => {
+    const provider = { value: createInMemoryRepositories() } as RepositoryProvider;
+    const catalog = new NativeApplicationCatalog(provider.value.nativeApplications);
+    const courseId = "101";
+    const rootAccountId = "7";
+    const contentId = "classicquiz_501";
+    const config = configDouble();
+    const pilotConfig = {
+      ...config,
+      value: { ...config.value, seb: { ...config.value.seb, nativeApplicationPilotCourses: [courseId] } }
+    };
+    await catalog.initializeZoom(rootAccountId, "99");
+    await provider.value.adminCourseConnections.save("7:101", {
+      id: "7:101",
+      rootAccountId,
+      courseId,
+      canvasOrigin: config.getCanvasDomain(),
+      name: "Pilot",
+      accountId: rootAccountId,
+      connectedByUserId: "99",
+      teacherNames: [],
+      assessmentCount: 1,
+      enabledAssessmentCount: 1,
+      issueCount: 0
+    });
+    assessments.getAssessmentRecord.mockResolvedValue({
+      id: contentId,
+      courseId,
+      contentType: "CLASSIC_QUIZ",
+      canvas: { id: "501", quizId: "501" }
+    });
+    const canvas = {
+      getCanvasDomain: config.getCanvasDomain,
+      getAdminCourse: vi.fn().mockResolvedValue({ id: courseId, rootAccountId }),
+      hasAccessToken: vi.fn().mockResolvedValue(true),
+      getInstructorCourses: vi.fn().mockResolvedValue([{ id: courseId }])
+    };
+    const authorization = new AssessmentAuthorizationService(pilotConfig as any, assessments as any);
+    const controller = new QuizController(
+      pilotConfig as any,
+      assessments as any,
+      courseSettings as any,
+      authorization,
+      canvas as any,
+      provider
+    );
+    const request = mutationRequest({ courseId, userId: "42" });
+    request.session.verifiedLtiPrincipal.custom = { canvas_course_id: courseId, canvas_root_account_id: rootAccountId };
+    const save = (selection: string, id = "") =>
+      controller.saveNativeApplicationSelection(request, courseId, {
+        selection,
+        contentId: id,
+        confirmNoActiveAssessments: true
+      });
+    await expect(save("excluded")).rejects.toMatchObject({ status: 409 });
+    await catalog.setZoomPolicy(rootAccountId, "99", "optional");
+    await expect(save("selected")).resolves.toMatchObject({ policy: "optional", course: "selected", enabled: true });
+    await expect(save("excluded", contentId)).resolves.toMatchObject({ assessment: "excluded", enabled: false });
+    await expect(save("inherit", contentId)).resolves.toMatchObject({ assessment: "inherit", enabled: true });
+    await expect(
+      controller.saveNativeApplicationSelection(readRequest({ courseId, roles: [LEARNER_ROLE] }), courseId, {
+        selection: "selected",
+        confirmNoActiveAssessments: true
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(save("selected", "classicquiz_502")).rejects.toMatchObject({ status: 404 });
+    canvas.getInstructorCourses.mockResolvedValue([]);
+    await expect(save("excluded")).rejects.toMatchObject({ status: 403 });
+    canvas.getInstructorCourses.mockResolvedValue([{ id: courseId }]);
+    canvas.getAdminCourse.mockResolvedValue({ id: courseId, rootAccountId: "8" });
+    await expect(save("excluded")).rejects.toMatchObject({ status: 403 });
+    expect(await catalog.getZoomSelection(rootAccountId, courseId, contentId)).toMatchObject({
+      course: "selected",
+      assessment: "inherit",
+      enabled: true
+    });
   });
 
   it("saves course defaults only for a verified instructor with a session-bound token", async () => {
