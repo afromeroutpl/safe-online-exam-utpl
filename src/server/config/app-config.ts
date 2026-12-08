@@ -89,6 +89,7 @@ export interface AppConfigSnapshot {
     };
   };
   seb: {
+    nativeApplicationPilotCourses?: readonly string[];
     defaultQuitPassword?: string;
     requiredDomains: string[];
     configEncryption: {
@@ -255,6 +256,7 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
       }
     },
     seb: {
+      nativeApplicationPilotCourses: nativeApplicationPilotCourses(env.SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS),
       defaultQuitPassword: firstPresent(resolveSecretValue("SEB_QUIT_PASSWORD", env), env.DEFAULT_SEB_QUIT_PASSWORD),
       requiredDomains: splitList(firstPresent(env.SEB_REQUIRED_DOMAINS, DEFAULT_SEB_REQUIRED_DOMAINS)),
       configEncryption: {
@@ -688,6 +690,14 @@ function parseDatabaseSslMode(value: string | undefined): DatabaseSslMode {
 
 function isDatabaseSslMode(value: string | undefined): value is DatabaseSslMode {
   return value !== undefined && ["disable", "require", "verify-ca", "verify-full"].includes(value);
+}
+
+function nativeApplicationPilotCourses(value?: string): string[] {
+  const courses = splitList(value);
+  if (courses.some((course) => !/^[1-9][0-9]*$/u.test(course))) {
+    throw new Error("SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS must contain numeric Canvas course IDs");
+  }
+  return [...new Set(courses)];
 }
 
 function splitList(value?: string): string[] {

@@ -14,6 +14,7 @@ import { apiError } from "../http/api-error.js";
 import { serverMessage } from "../http/server-i18n.js";
 import { toSebSettingView } from "../http/seb-response.js";
 import { AdminAuthorizationService } from "../services/admin-authorization.service.js";
+import { NativeApplicationCatalog } from "../services/native-application-catalog.js";
 import {
   AssessmentAccessCodeConsistencyError,
   AssessmentOperationLockLostError,
@@ -272,6 +273,82 @@ export class AdminController {
       success: results.every((result) => result.success === true),
       connectedCount: results.filter((result) => result.success === true).length,
       results
+    };
+  }
+
+  @Get("/native-applications/pilot")
+  async nativeApplicationPilot(@Req() request: Request): Promise<Record<string, unknown>> {
+    const principal = this.authorization.requireAdmin(request);
+    return this.nativeApplicationPilotView(principal);
+  }
+
+  @Post("/native-applications/pilot/initialize")
+  async initializeNativeApplicationPilot(@Req() request: Request): Promise<Record<string, unknown>> {
+    const principal = await this.requireNativeApplicationAdministrator(request);
+    const catalog = new NativeApplicationCatalog(this.repositories.value.nativeApplications);
+    await catalog.initializeZoom(principal.rootAccountId, principal.canvasUserId);
+    return this.nativeApplicationPilotView(principal);
+  }
+
+  @Put("/native-applications/pilot/zoom")
+  async setNativeApplicationPilotPolicy(
+    @Req() request: Request,
+    @Body() body: unknown
+  ): Promise<Record<string, unknown>> {
+    const principal = await this.requireNativeApplicationAdministrator(request);
+    const input = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+    const policy = input.policy;
+    // Optional selection is reserved until the teacher UI is implemented.
+    if (policy !== "required" && policy !== "blocked")
+      return apiError(400, serverMessage("server.admin.nativePilotPolicyInvalid"));
+    if (input.confirmNoActiveAssessments !== true)
+      return apiError(400, serverMessage("server.admin.nativePilotConfirmRequired"));
+    const catalog = new NativeApplicationCatalog(this.repositories.value.nativeApplications);
+    if (!(await catalog.getZoomPolicy(principal.rootAccountId)))
+      return apiError(409, serverMessage("server.admin.nativePilotInitializeFirst"));
+    await catalog.setZoomPolicy(principal.rootAccountId, principal.canvasUserId, policy);
+    return this.nativeApplicationPilotView(principal);
+  }
+
+  private async requireNativeApplicationAdministrator(request: Request): Promise<VerifiedAccountAdminPrincipal> {
+    const principal = this.authorization.requireAdmin(request, true);
+    const [account, permissions] = await Promise.all([
+      this.canvasApi.getAdminAccount(principal.rootAccountId, principal.canvasUserId),
+      this.canvasApi.getAdminPermissions(principal.rootAccountId, principal.canvasUserId, [
+        "manage_course_content_edit"
+      ])
+    ]);
+    if (
+      account.id !== principal.rootAccountId ||
+      account.rootAccountId !== principal.rootAccountId ||
+      account.parentAccountId !== null ||
+      permissions.manage_course_content_edit !== true
+    ) {
+      return apiError(403, serverMessage("server.admin.nativePilotPermissionDenied"));
+    }
+    return principal;
+  }
+
+  private async nativeApplicationPilotView(principal: VerifiedAccountAdminPrincipal): Promise<Record<string, unknown>> {
+    const catalog = new NativeApplicationCatalog(this.repositories.value.nativeApplications);
+    const policy = await catalog.getZoomPolicy(principal.rootAccountId);
+    const courseIds = this.config.value.seb.nativeApplicationPilotCourses || [];
+    const connections = await Promise.all(
+      courseIds.map((courseId) =>
+        this.repositories.value.adminCourseConnections.get(`${principal.rootAccountId}:${courseId}`)
+      )
+    );
+    return {
+      success: true,
+      policy,
+      courseIds: courseIds.filter((courseId, index) => {
+        const connection = connections[index];
+        return (
+          connection?.rootAccountId === principal.rootAccountId &&
+          connection.courseId === courseId &&
+          connection.canvasOrigin === this.config.getCanvasDomain()
+        );
+      })
     };
   }
 

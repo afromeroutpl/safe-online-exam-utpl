@@ -214,22 +214,30 @@ export class SebContentCoordinator {
     }
   }
 
-  async resolveCurrentConfigGrantTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
+  async resolveCurrentConfigGrantTarget(
+    courseId: string,
+    contentId: string,
+    snapshot?: NativeApplicationSnapshot
+  ): Promise<SebConfigGrantTarget | null> {
     if (await this.assessments.isCourseResetInProgress(courseId)) {
       throw new CourseResetInProgressError();
     }
-    const target = await this.resolveConfigGrantTarget(courseId, contentId);
+    const target = await this.resolveConfigGrantTarget(courseId, contentId, snapshot);
     if (await this.assessments.isCourseResetInProgress(courseId)) {
       throw new CourseResetInProgressError();
     }
     return target;
   }
 
-  async resolveCurrentConfiguredTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
+  async resolveCurrentConfiguredTarget(
+    courseId: string,
+    contentId: string,
+    snapshot?: NativeApplicationSnapshot
+  ): Promise<SebConfigGrantTarget | null> {
     if (await this.assessments.isCourseResetInProgress(courseId)) {
       throw new CourseResetInProgressError();
     }
-    const target = await this.resolveConfiguredTarget(courseId, contentId);
+    const target = await this.resolveConfiguredTarget(courseId, contentId, snapshot);
     if (await this.assessments.isCourseResetInProgress(courseId)) {
       throw new CourseResetInProgressError();
     }

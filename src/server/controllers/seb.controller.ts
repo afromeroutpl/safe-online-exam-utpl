@@ -6,6 +6,16 @@ import { regenerateSession, saveSession } from "../http/session-lifecycle.js";
 import type { ContentSebSetting, ExternalToolConfig, QuizSebSetting } from "../../shared/models.js";
 import { parseNewQuizContentId } from "../../shared/models.js";
 import { AppConfig } from "../config/app-config.js";
+import { RepositoryProvider } from "../data/repositories.js";
+import { NativeApplicationCatalog } from "../services/native-application-catalog.js";
+import {
+  resolveNativeApplicationLaunchSnapshot,
+  recoverNativeApplicationGrantSnapshot
+} from "../services/native-application-launch-policy.js";
+import type {
+  NativeApplicationGrantReference,
+  NativeApplicationSnapshot
+} from "../services/native-application-snapshot.js";
 import { apiError } from "../http/api-error.js";
 import { createSebConfigGrantActionToken } from "../http/action-token.js";
 import { absoluteUrl, sebSchemeUrl } from "../http/request-url.js";
@@ -88,7 +98,8 @@ export class SebController {
     private readonly configGrants: SebConfigGrantService,
     private readonly distributedAdmission: DistributedAdmissionService,
     private readonly canvasApi?: CanvasApiService,
-    private readonly sessionHandoff?: SebSessionHandoffService
+    private readonly sessionHandoff?: SebSessionHandoffService,
+    private readonly repositories?: RepositoryProvider
   ) {
     this.contentCoordinator = new SebContentCoordinator(
       config,
@@ -167,7 +178,7 @@ export class SebController {
       }
     }
     try {
-      const target = await this.resolveCurrentConfiguredTarget(courseId, contentId);
+      const target = await this.resolveLaunchTarget(principal, courseId, contentId);
       if (!target) {
         return apiError(409, serverMessage("server.seb.notConfigured"), {
           error_code: "SEB_CONFIGURATION_UNAVAILABLE"
@@ -180,7 +191,8 @@ export class SebController {
         courseId,
         target.canonicalContentId,
         target.settingsFingerprint,
-        launchAdmission
+        launchAdmission,
+        ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : [])
       );
       if (
         !(await this.finalizeCourseScopedGrant(
@@ -227,6 +239,11 @@ export class SebController {
         expiresInSeconds: this.configGrants.getTokenTtlSeconds()
       };
     } catch (error) {
+      if (error instanceof NativeApplicationPilotError) {
+        return apiError(409, serverMessage("server.seb.nativePilotUnavailable"), {
+          error_code: "NATIVE_APPLICATION_POLICY_UNAVAILABLE"
+        });
+      }
       if (error instanceof SebConfigGrantRateLimitError) {
         return apiError(429, serverMessage("server.seb.configRateLimit"), { error_code: "RATE_LIMITED" });
       }
@@ -379,9 +396,13 @@ export class SebController {
       body.configKeyHash,
       new URL(sebCanvasSessionPath(courseId, contentId, token), base).toString()
     );
-    // Dynamic handoffs must not enter the legacy session validation path.
-    // Enable only after institutional recovery and proof validation are wired.
-    if (!record || record.nativePolicyReference || !this.sessionHandoff || !this.canvasApi) {
+    // Never let a legacy capability enter a pilot course or vice versa.
+    if (
+      !record ||
+      this.usesNativeApplicationPilot(courseId) !== !!record.nativePolicyReference ||
+      !this.sessionHandoff ||
+      !this.canvasApi
+    ) {
       fail(403, serverMessage("server.seb.invalidLaunch"));
       return;
     }
@@ -394,7 +415,10 @@ export class SebController {
     });
     let proofIds: string[] = [];
     try {
-      const target = await this.resolveCurrentConfiguredTarget(courseId, contentId);
+      const snapshot = record.nativePolicyReference
+        ? await this.recoverNativeSnapshot(courseId, contentId, record.nativePolicyReference)
+        : undefined;
+      const target = await this.resolveCurrentConfiguredTarget(courseId, contentId, snapshot);
       if (!target || !sameSebConfigSettingsFingerprint(record.settingsFingerprint, target.settingsFingerprint)) {
         fail(409, serverMessage("server.seb.settingsChanged"));
         return;
@@ -411,7 +435,8 @@ export class SebController {
         target.settingsFingerprint,
         record.configKey,
         record.returnTo,
-        admission
+        admission,
+        ...(record.nativePolicyReference ? ([record.nativePolicyReference] as const) : [])
       );
       if (
         !(await this.finalizeCourseScopedGrant(
@@ -432,6 +457,10 @@ export class SebController {
       console.info(JSON.stringify({ event: "seb_canvas_session_started", attemptId: admission.attemptId }));
     } catch (error) {
       await this.sessionHandoff.revokeConfigs(proofIds);
+      if (error instanceof NativeApplicationPilotError) {
+        fail(409, serverMessage("server.seb.nativePilotUnavailable"));
+        return;
+      }
       const denied =
         error instanceof AssessmentNotAvailableError ||
         error instanceof CanvasApiAuthorizationError ||
@@ -476,9 +505,8 @@ export class SebController {
         flowId: consumedGrant.launchAdmission?.diagnosticsFlowId || diagnostics.current()?.flowId,
         subjectKey: diagnostics.subject(consumedGrant.canvasUserId)
       });
-    // Until dynamic download and session handoff are integrated, never serve a
-    // snapshot-bearing grant using the legacy static configuration path.
-    if (!consumedGrant || consumedGrant.nativePolicyReference) {
+    // A change of pilot mode invalidates outstanding, unused launch permits.
+    if (!consumedGrant || this.usesNativeApplicationPilot(courseId) !== !!consumedGrant.nativePolicyReference) {
       response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
       return;
     }
@@ -493,9 +521,17 @@ export class SebController {
       return;
     }
     try {
+      const snapshot = consumedGrant.nativePolicyReference
+        ? await this.recoverNativeSnapshot(courseId, canonicalContentId, consumedGrant.nativePolicyReference)
+        : undefined;
+      // The institutional pilot supports delegated learner launches only.
+      if (snapshot && (!consumedGrant.requiresSessionHandoff || !consumedGrant.launchAdmission)) {
+        response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
+        return;
+      }
       const target = consumedGrant.launchAdmission
-        ? await this.resolveCurrentConfiguredTarget(courseId, canonicalContentId)
-        : await this.resolveCurrentConfigGrantTarget(courseId, canonicalContentId);
+        ? await this.resolveCurrentConfiguredTarget(courseId, canonicalContentId, snapshot)
+        : await this.resolveCurrentConfigGrantTarget(courseId, canonicalContentId, snapshot);
       if (!target || !sameSebConfigSettingsFingerprint(consumedGrant.settingsFingerprint, target.settingsFingerprint)) {
         console.warn(
           JSON.stringify({
@@ -548,6 +584,13 @@ export class SebController {
         })
       );
     } catch (error) {
+      if (error instanceof NativeApplicationPilotError) {
+        response
+          .status(409)
+          .setHeader("cache-control", "no-store")
+          .send(serverMessage("server.seb.nativePilotUnavailable"));
+        return;
+      }
       if (error instanceof CanvasApiAuthorizationError || error instanceof CanvasApiPermissionError) {
         response
           .status(403)
@@ -899,7 +942,16 @@ export class SebController {
     ) {
       return apiError(429, serverMessage("server.seb.proofRateLimit"), { error_code: "RATE_LIMITED" });
     }
-    return this.createAccessProofForCurrentCourseState(request, courseId, normalizedContentId, body);
+    try {
+      return await this.createAccessProofForCurrentCourseState(request, courseId, normalizedContentId, body);
+    } catch (error) {
+      if (error instanceof NativeApplicationPilotError) {
+        return apiError(409, serverMessage("server.seb.nativePilotUnavailable"), {
+          error_code: "NATIVE_APPLICATION_POLICY_UNAVAILABLE"
+        });
+      }
+      throw error;
+    }
   }
 
   @Post("/api/seb/access-code/:courseId/:quizId")
@@ -921,7 +973,16 @@ export class SebController {
     ) {
       return apiError(429, serverMessage("server.seb.codeRateLimit"), { error_code: "RATE_LIMITED" });
     }
-    return this.releaseAccessCodeForCurrentCourseState(courseId, normalizedContentId, proofToken);
+    try {
+      return await this.releaseAccessCodeForCurrentCourseState(courseId, normalizedContentId, proofToken);
+    } catch (error) {
+      if (error instanceof NativeApplicationPilotError) {
+        return apiError(409, serverMessage("server.seb.nativePilotUnavailable"), {
+          error_code: "NATIVE_APPLICATION_POLICY_UNAVAILABLE"
+        });
+      }
+      throw error;
+    }
   }
 
   /**
@@ -1286,7 +1347,7 @@ export class SebController {
     }
     if (directLaunch) {
       try {
-        const target = await this.resolveCurrentConfiguredTarget(resolved.content.courseId, resolvedCanonicalContentId);
+        const target = await this.resolveLaunchTarget(principal, resolved.content.courseId, resolvedCanonicalContentId);
         if (!target) {
           response
             .status(409)
@@ -1301,7 +1362,8 @@ export class SebController {
           resolved.content.courseId,
           target.canonicalContentId,
           target.settingsFingerprint,
-          launchAdmission
+          launchAdmission,
+          ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : [])
         );
         if (
           !(await this.finalizeCourseScopedGrant(
@@ -1339,6 +1401,13 @@ export class SebController {
         );
         return;
       } catch (error) {
+        if (error instanceof NativeApplicationPilotError) {
+          response
+            .status(409)
+            .setHeader("cache-control", "no-store")
+            .send(serverMessage("server.seb.nativePilotUnavailable"));
+          return;
+        }
         if (error instanceof SebConfigGrantRateLimitError) {
           response.status(429).setHeader("retry-after", "60").send(serverMessage("server.seb.configRateLimit"));
           return;
@@ -1477,7 +1546,30 @@ export class SebController {
     body?: { configKeyHash?: string; url?: string }
   ): Promise<Record<string, unknown>> {
     const canonicalContentId = canonicalSebConfigContentId(normalizedContentId);
-    const target = canonicalContentId ? await this.resolveCurrentConfiguredTarget(courseId, canonicalContentId) : null;
+    const pilot = this.usesNativeApplicationPilot(courseId);
+    const validBodyUrl = !!body?.url && isExpectedQuizUrl(this.config, body.url, courseId, normalizedContentId);
+    let reference: NativeApplicationGrantReference | undefined;
+    let snapshot: NativeApplicationSnapshot | undefined;
+    if (pilot && canonicalContentId) {
+      const stored =
+        validBodyUrl && this.sessionHandoff
+          ? await this.sessionHandoff.findNativeConfigProofReference(
+              courseId,
+              canonicalContentId,
+              body?.configKeyHash,
+              body?.url
+            )
+          : null;
+      if (!stored)
+        return apiError(403, serverMessage("server.seb.invalidConfigProof"), {
+          error_code: "INVALID_SEB_CONFIG_PROOF"
+        });
+      reference = stored;
+      snapshot = await this.recoverNativeSnapshot(courseId, canonicalContentId, reference);
+    }
+    const target = canonicalContentId
+      ? await this.resolveCurrentConfiguredTarget(courseId, canonicalContentId, snapshot)
+      : null;
     const setting = target?.setting || null;
     if (
       !target ||
@@ -1491,11 +1583,14 @@ export class SebController {
     ) {
       return apiError(404, serverMessage("server.quiz.settingMissing"));
     }
-    const expectedConfigKey = await this.currentConfigKey(courseId, normalizedContentId, setting);
-    const validBodyUrl = !!body?.url && isExpectedQuizUrl(this.config, body.url, courseId, normalizedContentId);
+    // Pilot learners must prove the exact delegated configuration, not a
+    // reusable static Config Key (which may equal the pre-pilot Zoom config).
+    const expectedConfigKey = pilot ? null : await this.currentConfigKey(courseId, normalizedContentId, setting);
     const staticValid =
-      (validBodyUrl && this.configKey.validateConfigKeyHashForUrl(body?.configKeyHash, body?.url, expectedConfigKey)) ||
-      this.configKey.validateConfigKeyHash(request, expectedConfigKey);
+      expectedConfigKey !== null &&
+      ((validBodyUrl &&
+        this.configKey.validateConfigKeyHashForUrl(body?.configKeyHash, body?.url, expectedConfigKey)) ||
+        this.configKey.validateConfigKeyHash(request, expectedConfigKey));
     const handoffContext =
       validBodyUrl && this.sessionHandoff
         ? typeof this.sessionHandoff.resolveConfigProofContext === "function"
@@ -1504,22 +1599,25 @@ export class SebController {
               canonicalContentId,
               target.settingsFingerprint,
               body?.configKeyHash,
-              body?.url
+              body?.url,
+              ...(reference ? ([reference] as const) : [])
             )
-          : {
-              configKey: await this.sessionHandoff.resolveConfigKey(
-                courseId,
-                canonicalContentId,
-                target.settingsFingerprint,
-                body?.configKeyHash,
-                body?.url
-              ),
-              launchAdmission: null,
-              launchAdmissionRequired: false
-            }
+          : pilot
+            ? null
+            : {
+                configKey: await this.sessionHandoff.resolveConfigKey(
+                  courseId,
+                  canonicalContentId,
+                  target.settingsFingerprint,
+                  body?.configKeyHash,
+                  body?.url
+                ),
+                launchAdmission: null,
+                launchAdmissionRequired: false
+              }
         : null;
     const configKey = staticValid ? expectedConfigKey : handoffContext?.configKey || null;
-    if (!configKey) {
+    if (!configKey || (pilot && (!handoffContext?.launchAdmissionRequired || !handoffContext.launchAdmission))) {
       diagnostics.record("proof.validation", {
         outcome: "failed",
         reasonCode: "SEB_CONFIG_PROOF_MISMATCH",
@@ -1569,7 +1667,8 @@ export class SebController {
       normalizedContentId,
       proofGenerationDigest(courseId, normalizedContentId, configKey, setting.accessCode),
       target.settingsFingerprint,
-      learnerAdmission
+      learnerAdmission,
+      ...(reference ? ([reference] as const) : [])
     );
     if (
       !(await this.finalizeCourseScopedGrant(
@@ -1604,7 +1703,17 @@ export class SebController {
     proofToken: string
   ): Promise<Record<string, unknown>> {
     const canonicalContentId = canonicalSebConfigContentId(normalizedContentId);
-    const target = canonicalContentId ? await this.resolveCurrentConfiguredTarget(courseId, canonicalContentId) : null;
+    let reference: NativeApplicationGrantReference | undefined;
+    let snapshot: NativeApplicationSnapshot | undefined;
+    if (this.usesNativeApplicationPilot(courseId) && canonicalContentId) {
+      const stored = await this.proofService.getNativeProofReference(proofToken, courseId, normalizedContentId);
+      if (!stored) return apiError(403, serverMessage("server.seb.invalidAccessProof"));
+      reference = stored;
+      snapshot = await this.recoverNativeSnapshot(courseId, canonicalContentId, reference);
+    }
+    const target = canonicalContentId
+      ? await this.resolveCurrentConfiguredTarget(courseId, canonicalContentId, snapshot)
+      : null;
     const setting = target?.setting || null;
     if (
       !target ||
@@ -1626,7 +1735,8 @@ export class SebController {
       proofToken,
       courseId,
       normalizedContentId,
-      target.settingsFingerprint
+      target.settingsFingerprint,
+      ...(reference ? ([reference] as const) : [])
     );
     if (!proof) {
       return apiError(403, serverMessage("server.seb.invalidAccessProof"));
@@ -1670,12 +1780,84 @@ export class SebController {
     };
   }
 
-  private resolveCurrentConfigGrantTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
-    return this.contentCoordinator.resolveCurrentConfigGrantTarget(courseId, contentId);
+  private usesNativeApplicationPilot(courseId: string): boolean {
+    return this.config.value?.seb?.nativeApplicationPilotCourses?.includes(courseId) === true;
   }
 
-  private resolveCurrentConfiguredTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
-    return this.contentCoordinator.resolveCurrentConfiguredTarget(courseId, contentId);
+  private nativeLaunchDependencies() {
+    if (!this.repositories || !this.canvasApi) throw new NativeApplicationPilotError();
+    return {
+      connections: this.repositories.value.adminCourseConnections,
+      canvas: this.canvasApi,
+      assessments: this.assessments,
+      catalog: new NativeApplicationCatalog(this.repositories.value.nativeApplications)
+    };
+  }
+
+  private async resolveLaunchTarget(
+    principal: VerifiedLtiPrincipal,
+    courseId: string,
+    contentId: string
+  ): Promise<SebConfigGrantTarget | null> {
+    const target = await this.resolveCurrentConfiguredTarget(courseId, contentId);
+    if (!target || !this.usesNativeApplicationPilot(courseId)) return target;
+    // A pilot launch is always a delegated learner launch. No static-key or
+    // teacher-preview route can issue a reusable pilot configuration.
+    if (!requiresStudentSessionHandoff(principal) || principal.contextType === "account")
+      throw new NativeApplicationPilotError();
+    try {
+      const snapshot = await resolveNativeApplicationLaunchSnapshot(
+        this.nativeLaunchDependencies(),
+        principal,
+        courseId,
+        target.canonicalContentId
+      );
+      return await this.resolveCurrentConfiguredTarget(courseId, target.canonicalContentId, snapshot);
+    } catch (error) {
+      throw new NativeApplicationPilotError(error);
+    }
+  }
+
+  private async recoverNativeSnapshot(
+    courseId: string,
+    contentId: string,
+    reference: NativeApplicationGrantReference
+  ): Promise<NativeApplicationSnapshot> {
+    if (!this.usesNativeApplicationPilot(courseId)) throw new NativeApplicationPilotError();
+    try {
+      return await recoverNativeApplicationGrantSnapshot(
+        this.nativeLaunchDependencies(),
+        courseId,
+        contentId,
+        reference
+      );
+    } catch (error) {
+      throw new NativeApplicationPilotError(error);
+    }
+  }
+
+  private resolveCurrentConfigGrantTarget(
+    courseId: string,
+    contentId: string,
+    snapshot?: NativeApplicationSnapshot
+  ): Promise<SebConfigGrantTarget | null> {
+    return this.contentCoordinator.resolveCurrentConfigGrantTarget(
+      courseId,
+      contentId,
+      ...(snapshot ? ([snapshot] as const) : [])
+    );
+  }
+
+  private resolveCurrentConfiguredTarget(
+    courseId: string,
+    contentId: string,
+    snapshot?: NativeApplicationSnapshot
+  ): Promise<SebConfigGrantTarget | null> {
+    return this.contentCoordinator.resolveCurrentConfiguredTarget(
+      courseId,
+      contentId,
+      ...(snapshot ? ([snapshot] as const) : [])
+    );
   }
 
   resolveConfigGrantTarget(courseId: string, contentId: string): Promise<SebConfigGrantTarget | null> {
@@ -1688,7 +1870,16 @@ export class SebController {
     revoke: () => Promise<void>,
     requireCanvasAvailability = true
   ): Promise<SebConfigGrantTarget | null> {
-    return this.contentCoordinator.finalizeCourseScopedGrant(courseId, target, revoke, requireCanvasAvailability);
+    const reference = target.nativeSnapshot?.grantReferenceFor(courseId, target.canonicalContentId);
+    return this.contentCoordinator.finalizeCourseScopedGrant(
+      courseId,
+      target,
+      revoke,
+      requireCanvasAvailability,
+      ...(reference
+        ? ([() => this.recoverNativeSnapshot(courseId, target.canonicalContentId, reference)] as const)
+        : [])
+    );
   }
 
   private isSebRequirementConfigured(courseId: string, contentId: string): Promise<boolean> {
@@ -1763,6 +1954,12 @@ export class SebController {
 
   private resolveSebSetting(courseId: string, quizId: string): Promise<(QuizSebSetting | ContentSebSetting) | null> {
     return this.contentCoordinator.resolveSebSetting(courseId, quizId);
+  }
+}
+
+class NativeApplicationPilotError extends Error {
+  constructor(cause?: unknown) {
+    super("Institutional application policy could not be verified", { cause });
   }
 }
 

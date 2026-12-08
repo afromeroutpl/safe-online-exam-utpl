@@ -1,6 +1,26 @@
 import type { TranslationCatalog } from "../types.js";
 
 export const es = {
+  "server.admin.nativePilotConfirmRequired": "Confirma que no hay evaluaciones piloto en curso ni próximas a iniciar.",
+  "server.seb.nativePilotUnavailable":
+    "No se pudo verificar la política institucional de aplicaciones. Vuelve a abrir la evaluación o contacta al administrador.",
+  "server.admin.nativePilotPolicyInvalid": "Selecciona una política de Zoom válida.",
+  "server.admin.nativePilotInitializeFirst": "Inicializa primero el catálogo institucional.",
+  "server.admin.nativePilotPermissionDenied": "No se pudo verificar la cuenta de Canvas o el permiso administrativo.",
+  "admin.nativePilot.title": "Aplicaciones nativas — piloto",
+  "admin.nativePilot.description":
+    "Administra el perfil homologado de Zoom para los cursos piloto seleccionados. Los demás cursos conservan la configuración anterior.",
+  "admin.nativePilot.required": "Obligatoria",
+  "admin.nativePilot.blocked": "Bloqueada",
+  "admin.nativePilot.optional": "Opcional",
+  "admin.nativePilot.uninitialized": "Catálogo sin inicializar",
+  "admin.nativePilot.courses": "Cursos piloto vinculados",
+  "admin.nativePilot.inactive": "No hay cursos piloto vinculados configurados.",
+  "admin.nativePilot.confirm": "Confirmo que no hay evaluaciones piloto en curso ni próximas a iniciar.",
+  "admin.nativePilot.initialize": "Inicializar perfil de Zoom",
+  "admin.nativePilot.enable": "Hacer Zoom obligatorio",
+  "admin.nativePilot.disable": "Bloquear Zoom",
+  "admin.nativePilot.error": "No se pudo consultar o actualizar el catálogo de aplicaciones.",
   "server.admin.selectTerm": "Selecciona un periodo académico activo de Canvas.",
   "server.admin.outsideRoot": "El curso no pertenece a esta cuenta raíz de Canvas.",
   "server.admin.presetLimit": "Esta cuenta ya alcanzó el límite de 32 herramientas institucionales preconfiguradas.",

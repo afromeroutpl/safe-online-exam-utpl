@@ -6,6 +6,7 @@ import { t } from "../../lib/i18n.js";
 import { formatMessage } from "../../lib/i18n-format.js";
 import type { ExternalToolConfig } from "../../../shared/models.js";
 import { AdminCoursesSection, AdminInstitutionSection } from "./workspace-sections.js";
+import { NativeApplicationPilotPanel } from "./native-application-pilot.js";
 import { actionHeaders, errorMessage, requestJson } from "../../lib/api.js";
 import { BrandMark } from "../../components/brand-mark.js";
 import { useDialogInitialFocus, useEscapeToClose } from "../../hooks/dialog.js";
@@ -578,6 +579,8 @@ export function AdminDashboard({ data }: { data: Record<string, any> }) {
           onDelete={(preset) => void deletePreset(preset)}
         />
       )}
+
+      {activeSection === "institution" && <NativeApplicationPilotPanel authToken={data.authToken} />}
 
       <Suspense fallback={<AdminDialogLoadingFallback />}>
         {editingPreset && (

@@ -6,6 +6,8 @@ import type {
 import { resolveNativeApplicationPolicy } from "./native-application-policy.js";
 import { ZOOM_APPLICATION_PROFILE } from "./native-application-profiles.js";
 
+export type NativeZoomInstitutionalPolicy = "required" | "optional" | "blocked";
+
 export interface NativeApplicationScope {
   rootAccountId: string;
   courseId: string;
@@ -38,6 +40,45 @@ export class NativeApplicationCatalog {
         updatedByUserId: actorId
       }
     );
+  }
+
+  async getZoomPolicy(rootAccountId: string): Promise<NativeZoomInstitutionalPolicy | null> {
+    const assignments = await this.store.listAssignments(rootAccountId);
+    const entry = assignments.find(
+      (assignment) => assignment.scopeType === "account" && assignment.profileId === ZOOM_APPLICATION_PROFILE.id
+    );
+    if (!entry || entry.scopeType !== "account") return null;
+    await this.requireTrustedZoomRevision(rootAccountId, entry.revision);
+    return entry.policy;
+  }
+
+  // Only the code-homologated Zoom profile may be activated in this pilot.
+  async setZoomPolicy(rootAccountId: string, actorId: string, policy: NativeZoomInstitutionalPolicy): Promise<void> {
+    if (!["required", "optional", "blocked"].includes(policy) || !actorId.trim()) {
+      throw new Error("Invalid institutional Zoom policy");
+    }
+    if (!(await this.getZoomPolicy(rootAccountId))) throw new Error("Native application catalog is not initialized");
+    await this.store.saveAssignment(rootAccountId, {
+      profileId: ZOOM_APPLICATION_PROFILE.id,
+      revision: ZOOM_APPLICATION_PROFILE.revision,
+      scopeType: "account",
+      courseId: "",
+      contentId: "",
+      policy,
+      updatedByUserId: actorId
+    });
+  }
+
+  private async requireTrustedZoomRevision(rootAccountId: string, revisionNumber: number): Promise<void> {
+    const revisions = await this.store.listRevisions(rootAccountId, ZOOM_APPLICATION_PROFILE.id);
+    const revision = revisions.find((record) => record.revision === revisionNumber);
+    if (
+      !revision ||
+      revisionNumber !== ZOOM_APPLICATION_PROFILE.revision ||
+      canonicalJson(revision.document) !== canonicalJson(ZOOM_APPLICATION_PROFILE)
+    ) {
+      throw new Error("Native application revision is not homologated by this release");
+    }
   }
 
   async resolve(scope: NativeApplicationScope): Promise<ResolvedNativeApplicationCatalog> {

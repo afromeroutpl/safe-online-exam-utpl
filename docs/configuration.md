@@ -204,3 +204,11 @@ For Cloud Run, the checked-in builds deliberately use numbered Secret Manager ve
 ## Production diagnostics
 
 See [production diagnostics](diagnostics.md) for independent opt-in settings, encrypted identity, evidence boundaries and the separate 1.2 deployment acceptance gate. This source preparation does not enable or deploy production diagnostics.
+
+### UTPL native application pilot (Windows)
+
+`SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS` is an optional comma-separated list of numeric Canvas course IDs. The default is empty, preserving the built-in Zoom policy for all courses. Non-pilot courses are unchanged. On a pilot course, new protected launches require a signed student LTI course/root context, a connected administrative Canvas account with an explicit matching root account, and an initialized institutional catalog. Do not add a course to the list before these prerequisites are satisfied.
+
+Initialize Zoom from **Institutional settings > Native applications — pilot** in the root administrator dashboard. This operation is idempotent and does not overwrite an existing policy. The pilot permits the administrator to require or block the code-homologated Windows Zoom profile. Additional profiles, teacher selection, and meeting shortcuts are not enabled yet. Configuration edits and changes to pilot course IDs must take place only outside examination windows. Outstanding grants and proofs are rejected on effective-policy or mode changes; an already issued exit grant is not revalidated against the native profile. The server does not automatically detect active exams, and a learner who reloads during a policy change may require a new launch.
+
+Update the Canvas LTI Developer Key custom fields to the current `/lti/config` before using the pilot; do not change the existing client or deployment IDs. The course launch must include the signed `canvas_root_account_id` and `canvas_course_id`. Pilot access requires the delegated learner session path: static Config Keys and instructor previews cannot release an access code in a pilot course. If institutional recovery fails, the service rejects the launch instead of falling back to the built-in policy. This pilot is not a production certification. Test on an isolated schema-8 environment before migrating an operational database; switching back to an older binary alone is not a database rollback.

@@ -4,7 +4,12 @@ import { constantTimeStringEqual as safeEqual } from "../security/constant-time.
 import { Injectable } from "@nestjs/common";
 import { isExpired } from "../data/document-values.js";
 import { RepositoryProvider } from "../data/repositories.js";
-import { isCurrentLaunchAdmission, type SebLaunchAdmission } from "./seb-config-grant.service.js";
+import {
+  isCurrentLaunchAdmission,
+  isNativePolicyReference,
+  type SebLaunchAdmission
+} from "./seb-config-grant.service.js";
+import type { NativeApplicationGrantReference } from "./native-application-snapshot.js";
 
 export interface ConsumedSebAccessProof {
   generationDigest: string;
@@ -24,8 +29,15 @@ export class SebAccessProofService {
     contentId: string,
     generationDigest: string,
     settingsFingerprint: string,
-    launchAdmission?: SebLaunchAdmission | null
+    launchAdmission?: SebLaunchAdmission | null,
+    nativePolicyReference?: NativeApplicationGrantReference
   ): Promise<string> {
+    if (
+      nativePolicyReference !== undefined &&
+      (!isNativePolicyReference(nativePolicyReference) || !isCurrentLaunchAdmission(launchAdmission))
+    ) {
+      throw new Error("Invalid institutional access proof context");
+    }
     if (launchAdmission && !isCurrentLaunchAdmission(launchAdmission)) {
       throw new Error("Canvas learner availability admission has expired");
     }
@@ -45,6 +57,7 @@ export class SebAccessProofService {
       settingsFingerprint,
       launchAdmissionRequired: !!launchAdmission,
       ...(launchAdmission ? { launchAdmission } : {}),
+      ...(nativePolicyReference ? { nativePolicyReference: structuredClone(nativePolicyReference) } : {}),
       expiresAt: new Date(expiresAt)
     });
     return token;
@@ -65,11 +78,39 @@ export class SebAccessProofService {
     return (await this.consumeProofContext(token, courseId, contentId, settingsFingerprint))?.generationDigest || null;
   }
 
+  // Inspect only an opaque, scoped, unexpired proof issued by this server.
+  // Consumption still happens atomically after current-policy verification.
+  async getNativeProofReference(
+    token: string,
+    courseId: string,
+    contentId: string
+  ): Promise<NativeApplicationGrantReference | null> {
+    if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) return null;
+    const record = await this.repositories.value.transientStates.get(proofDocumentId(token));
+    if (
+      !record ||
+      record.kind !== "seb-proof-v2" ||
+      record.version !== 2 ||
+      record.audience !== "seb-access-code" ||
+      record.action !== "release" ||
+      isExpired(record.expiresAt) ||
+      record.consumedAt ||
+      record.courseId !== courseId ||
+      record.contentId !== contentId ||
+      record.launchAdmissionRequired !== true ||
+      !isCurrentLaunchAdmission(record.launchAdmission) ||
+      !isNativePolicyReference(record.nativePolicyReference)
+    )
+      return null;
+    return structuredClone(record.nativePolicyReference);
+  }
+
   async consumeProofContext(
     token: string | undefined | null,
     courseId: string,
     contentId: string,
-    settingsFingerprint: string
+    settingsFingerprint: string,
+    nativePolicyReference?: NativeApplicationGrantReference
   ): Promise<ConsumedSebAccessProof | null> {
     if (!token || !/^[A-Za-z0-9_-]{43}$/u.test(token)) {
       return null;
@@ -91,6 +132,13 @@ export class SebAccessProofService {
       safeEqual(record.courseId, courseId) &&
       safeEqual(record.contentId, contentId) &&
       safeEqual(record.settingsFingerprint, settingsFingerprint) &&
+      (nativePolicyReference === undefined
+        ? record.nativePolicyReference === undefined
+        : isNativePolicyReference(nativePolicyReference) &&
+          isNativePolicyReference(record.nativePolicyReference) &&
+          safeEqual(record.nativePolicyReference.rootAccountId, nativePolicyReference.rootAccountId) &&
+          safeEqual(record.nativePolicyReference.digest, nativePolicyReference.digest) &&
+          launchAdmission !== null) &&
       (record.launchAdmissionRequired !== true || launchAdmission !== null);
     return valid
       ? {

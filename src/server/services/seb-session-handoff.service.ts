@@ -163,6 +163,54 @@ export class SebSessionHandoffService {
     );
   }
 
+  // Recover institutional context only from a matching, unexpired server-side
+  // configuration proof. A caller cannot supply a root account or digest.
+  async findNativeConfigProofReference(
+    courseId: string,
+    contentId: string,
+    configKeyHash: string | undefined | null,
+    url: string | undefined | null
+  ): Promise<NativeApplicationGrantReference | null> {
+    if (!configKeyHash || !url || !/^[a-f0-9]{64}$/u.test(configKeyHash)) return null;
+    const matchingReference = (record: TransientStateRecord | null): NativeApplicationGrantReference | null => {
+      if (
+        !isSessionHandoffRecord(record) ||
+        !record.proofUrl ||
+        !isNativePolicyReference(record.nativePolicyReference) ||
+        record.launchAdmissionRequired !== true ||
+        !isCurrentLaunchAdmission(record.launchAdmission)
+      )
+        return null;
+      const reference = record.nativePolicyReference;
+      return resolveMatchingConfigKey(
+        this.configKey,
+        record,
+        courseId,
+        contentId,
+        record.settingsFingerprint,
+        configKeyHash,
+        url,
+        true,
+        reference
+      )
+        ? structuredClone(reference)
+        : null;
+    };
+    const direct = matchingReference(await this.repositories.value.transientStates.get(documentId(configKeyHash)));
+    if (direct) return direct;
+    const candidates = await this.repositories.value.transientStates.find([
+      { field: "contentId", op: "==", value: contentId }
+    ]);
+    let found: NativeApplicationGrantReference | null = null;
+    for (const candidate of candidates) {
+      const reference = matchingReference(candidate);
+      if (!reference) continue;
+      if (found && !matchesNativePolicyReference(reference, found)) return null;
+      found = reference;
+    }
+    return found;
+  }
+
   async resolveConfigKey(
     courseId: string,
     contentId: string,
