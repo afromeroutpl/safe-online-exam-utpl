@@ -11,6 +11,7 @@ import type {
 } from "../../../shared/models.js";
 import {
   isYouTubeVideoTool,
+  isZoomSupervisionUrl,
   isYouTubeUrl,
   normalizeCourseExternalTools,
   normalizeYouTubeVideoUrl,
@@ -42,7 +43,12 @@ export function UrlRuleEditor({
             <select
               value={rule.match}
               disabled={disabled}
-              onChange={(event) => update(rule.id, { match: event.target.value as SebUrlRuleMatch })}
+              onChange={(event) =>
+                update(rule.id, {
+                  match: event.target.value as SebUrlRuleMatch,
+                  ...(event.target.value !== "exact" ? { shortcut: undefined } : {})
+                })
+              }
             >
               <option value="domain">{t("tools.anyUrlOnDomain")}</option>
               <option value="exact">{t("tools.exactUrl")}</option>
@@ -55,6 +61,52 @@ export function UrlRuleEditor({
                 onChange={(event) => update(rule.id, { value: event.target.value })}
                 placeholder={rule.match === "exact" ? "https://example.edu/resource" : "example.edu"}
               />
+              {rule.match === "exact" && (
+                <>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!rule.shortcut}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        update(rule.id, { shortcut: event.target.checked ? { label: "", kind: "web" } : undefined })
+                      }
+                    />
+                    {t("tools.showUrlShortcut")}
+                  </label>
+                  {rule.shortcut && (
+                    <>
+                      <input
+                        value={rule.shortcut.label}
+                        maxLength={100}
+                        disabled={disabled}
+                        aria-label={t("tools.urlShortcutLabel")}
+                        placeholder={t("tools.urlShortcutLabel")}
+                        onChange={(event) =>
+                          update(rule.id, { shortcut: { ...rule.shortcut!, label: event.target.value } })
+                        }
+                      />
+                      <select
+                        value={rule.shortcut.kind}
+                        disabled={disabled}
+                        aria-label={t("tools.urlShortcutKind")}
+                        onChange={(event) =>
+                          update(rule.id, {
+                            shortcut: {
+                              ...rule.shortcut!,
+                              kind: event.target.value === "zoom-supervision" ? "zoom-supervision" : "web"
+                            }
+                          })
+                        }
+                      >
+                        <option value="web">{t("tools.urlShortcutWeb")}</option>
+                        <option value="zoom-supervision">{t("tools.urlShortcutZoom")}</option>
+                      </select>
+                      <small>{t("tools.urlShortcutHelp")}</small>
+                    </>
+                  )}
+                </>
+              )}
               {validationError && <small className="field-error">{validationError}</small>}
             </div>
             <button
@@ -452,6 +504,9 @@ function urlRuleValidationMessage(rule: SebUrlRule, required = false): string | 
   if (rule.match === "domain" && (value.includes("://") || value.includes("/") || value.includes(":"))) {
     return t("tools.enterOnlyAConcreteHostnameSuchAs");
   }
+  if (rule.shortcut && !rule.shortcut.label.trim()) return t("tools.urlShortcutLabelRequired");
+  if (rule.shortcut?.kind === "zoom-supervision" && !isZoomSupervisionUrl(value))
+    return t("tools.urlShortcutInvalidZoom");
   return normalizeUrlRules([rule]).length === 1
     ? null
     : rule.match === "domain"

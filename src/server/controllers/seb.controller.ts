@@ -4,7 +4,7 @@ import { Controller, Get, Head, Post, Param, Query, Req, Res, Body, Headers } fr
 import type { Request, Response } from "express";
 import { regenerateSession, saveSession } from "../http/session-lifecycle.js";
 import type { ContentSebSetting, ExternalToolConfig, QuizSebSetting } from "../../shared/models.js";
-import { parseNewQuizContentId } from "../../shared/models.js";
+import { parseNewQuizContentId, urlRuleShortcutPayloads } from "../../shared/models.js";
 import { AppConfig } from "../config/app-config.js";
 import { RepositoryProvider } from "../data/repositories.js";
 import { NativeApplicationCatalog } from "../services/native-application-catalog.js";
@@ -883,7 +883,10 @@ export class SebController {
     }
     return {
       success: true,
-      tools: this.examToolPayloads(setting.externalTools)
+      tools: [
+        ...this.examToolPayloads(setting.externalTools),
+        ...urlRuleShortcutPayloads(setting.urlRules, !this.usesNativeApplicationPilot(courseId))
+      ]
     };
   }
 
@@ -1776,7 +1779,15 @@ export class SebController {
       diagnosticsToken: proof.attemptId ? diagnostics.browserToken(proof.attemptId) : undefined,
       exitGrant,
       exitGrantExpiresInSeconds: this.proofService.getExitGrantTtlSeconds(),
-      tools: this.examToolPayloads(setting.externalTools)
+      tools: [
+        ...this.examToolPayloads(setting.externalTools),
+        ...urlRuleShortcutPayloads(
+          setting.urlRules,
+          snapshot
+            ? snapshot.hasApplication(courseId, canonicalContentId, "zoom-workplace")
+            : !this.usesNativeApplicationPilot(courseId)
+        )
+      ]
     };
   }
 

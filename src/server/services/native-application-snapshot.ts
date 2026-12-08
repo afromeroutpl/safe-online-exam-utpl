@@ -12,6 +12,7 @@ export interface NativeApplicationGrantReference {
 export class NativeApplicationSnapshot {
   readonly digest: string;
   private readonly scope: NativeApplicationScope;
+  private readonly revisions: ResolvedNativeApplicationCatalog["revisions"];
   private readonly policy: ResolvedNativeApplicationPolicy;
 
   constructor(scope: NativeApplicationScope, resolved: ResolvedNativeApplicationCatalog) {
@@ -20,6 +21,7 @@ export class NativeApplicationSnapshot {
     }
     this.scope = structuredClone(scope);
     this.policy = structuredClone(resolved.policy);
+    this.revisions = structuredClone(resolved.revisions);
     this.digest = createHash("sha256")
       .update("native-application-snapshot-v1\0", "utf8")
       .update(
@@ -40,6 +42,11 @@ export class NativeApplicationSnapshot {
       throw new Error("Native application snapshot scope mismatch");
     }
     return { rootAccountId: this.scope.rootAccountId, digest: this.digest };
+  }
+
+  hasApplication(courseId: string, contentId: string, profileId: string): boolean {
+    this.grantReferenceFor(courseId, contentId);
+    return this.revisions.some((revision) => revision.profileId === profileId);
   }
 
   policyFor(courseId: string, contentId: string): ResolvedNativeApplicationPolicy {

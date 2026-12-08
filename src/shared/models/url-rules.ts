@@ -6,6 +6,7 @@ export interface SebUrlRule {
   id: string;
   value: string;
   match: SebUrlRuleMatch;
+  shortcut?: { label: string; kind: "web" | "zoom-supervision" };
 }
 
 export function normalizeUrlRules(input?: SebUrlRule[] | string[] | null): SebUrlRule[] {
@@ -104,7 +105,8 @@ function normalizeUrlRule(entry: SebUrlRule | string, index: number): SebUrlRule
         )
       : null;
   }
-  const value = entry.value?.trim();
+  if (!entry || typeof entry !== "object" || typeof entry.value !== "string") return null;
+  const value = entry.value.trim();
   const match = normalizeUrlRuleMatch(entry.match) || "domain";
   if (!value || match === "regex" || value.includes("*")) {
     return null;
@@ -118,11 +120,56 @@ function normalizeUrlRule(entry: SebUrlRule | string, index: number): SebUrlRule
   if (match === "domain" && !normalizeDomainRule(value)) {
     return null;
   }
+  const normalizedValue = match === "exact" ? normalizeRuleUrl(value)! : normalizeDomainRule(value)!;
+  const shortcut = entry.shortcut;
+  if (
+    shortcut !== undefined &&
+    (match !== "exact" ||
+      !shortcut ||
+      typeof shortcut.label !== "string" ||
+      !shortcut.label.trim() ||
+      shortcut.label.trim().length > 100 ||
+      (shortcut.kind !== "web" && shortcut.kind !== "zoom-supervision") ||
+      (shortcut.kind === "zoom-supervision" && !isZoomSupervisionUrl(normalizedValue)))
+  )
+    return null;
   return {
     id: sanitizeToolId(entry.id || `${match}-${index + 1}`),
-    value: match === "exact" ? normalizeRuleUrl(value)! : match === "domain" ? normalizeDomainRule(value)! : value,
-    match
+    value: normalizedValue,
+    match,
+    ...(shortcut ? { shortcut: { label: shortcut.label.trim(), kind: shortcut.kind } } : {})
   };
+}
+
+/** A meeting URL, not a general Zoom navigation or protocol exemption. */
+export function isZoomSupervisionUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      !url.hash &&
+      (url.hostname === "zoom.us" || url.hostname.endsWith(".zoom.us")) &&
+      /^\/j\/\d{9,11}$/u.test(url.pathname) &&
+      [...url.searchParams.keys()].every((key) => key === "pwd") &&
+      url.searchParams.getAll("pwd").length <= 1
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Only existing exact rules may become visible links. Never widen the allowlist. */
+export function urlRuleShortcutPayloads(
+  rules: SebUrlRule[] | null | undefined,
+  zoomAllowed: boolean
+): Array<{ id: string; label: string; url: string }> {
+  return normalizeUrlRules(rules).flatMap((rule, index) => {
+    if (!rule.shortcut || (rule.shortcut.kind === "zoom-supervision" && !zoomAllowed)) return [];
+    return [{ id: `utpl:url-shortcut:${index + 1}`, label: rule.shortcut.label, url: rule.value }];
+  });
 }
 
 function normalizeUrlRuleMatch(value?: string | null): SebUrlRuleMatch | null {

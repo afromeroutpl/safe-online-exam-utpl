@@ -87,6 +87,8 @@ export {
   isUnsafeBroadUrlPattern,
   legacyDomainsToUrlRules,
   urlRulesToAllowedEntries,
+  urlRuleShortcutPayloads,
+  isZoomSupervisionUrl,
   normalizeConcreteDomains
 } from "./models/url-rules.js";
 export { isInstructor, isStudent, isAccountAdministrator } from "./models/roles.js";
