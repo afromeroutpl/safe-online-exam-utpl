@@ -32,6 +32,7 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
   async function perform(path: string, method: "GET" | "POST" | "PUT", policy?: PilotPolicy) {
     setBusy(true);
     setError("");
+    setConfirmed(false);
     try {
       const body = await requestJson(endpoint + path, {
         method,
@@ -95,14 +96,14 @@ export function NativeApplicationPilotPanel({ authToken }: { authToken?: string 
               ? `${t("admin.nativePilot.courses")}: ${state.courseIds.join(", ")}`
               : t("admin.nativePilot.inactive")}
           </p>
-          <label>
+          <label className="native-confirmation">
             <input
               type="checkbox"
               checked={confirmed}
               disabled={busy}
               onChange={(event) => setConfirmed(event.target.checked)}
-            />{" "}
-            {t("admin.nativePilot.confirm")}
+            />
+            <span>{t("admin.nativePilot.confirm")}</span>
           </label>
           <div className="button-row">
             {!state.policy ? (

@@ -1,3 +1,4 @@
+import { NativeApplicationSelectionPanel } from "./native-application-selection.js";
 import { formatMessage } from "../../lib/i18n-format.js";
 import { getLocale, t } from "../../lib/i18n.js";
 import { AlertCircle, Check, Eye, EyeOff, Save, X } from "lucide-react";
@@ -23,6 +24,7 @@ import { QuizView, RevealedPasswordValue } from "../../types.js";
 
 export function SettingsDialog({
   item,
+  nativeApplicationPilot = false,
   courseId,
   userId,
   authToken,
@@ -33,6 +35,7 @@ export function SettingsDialog({
   onReset
 }: {
   item: QuizView;
+  nativeApplicationPilot?: boolean;
   courseId: string;
   userId: string;
   authToken?: string;
@@ -206,6 +209,15 @@ export function SettingsDialog({
           endpoint={`/api/quizzes/${encodeURIComponent(courseId)}/${encodeURIComponent(item.id)}/passwords/reveal`}
           authToken={authToken}
         />
+
+        {nativeApplicationPilot && (
+          <NativeApplicationSelectionPanel
+            key={item.id}
+            courseId={courseId}
+            authToken={authToken}
+            contentId={item.id}
+          />
+        )}
 
         <SettingsSections
           urlRules={urlRules}

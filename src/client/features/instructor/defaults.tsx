@@ -1,3 +1,4 @@
+import { NativeApplicationSelectionPanel } from "./native-application-selection.js";
 import { formatMessage } from "../../lib/i18n-format.js";
 import { t } from "../../lib/i18n.js";
 import { AlertCircle, Calculator, Save, Shield, SlidersHorizontal, X } from "lucide-react";
@@ -29,6 +30,7 @@ export function DefaultsDialog({
   defaults,
   courseId,
   authToken,
+  nativeApplicationPilot = false,
   initialSection = "password",
   onClose,
   onSave
@@ -36,6 +38,7 @@ export function DefaultsDialog({
   defaults: CourseSebDefaults;
   courseId: string;
   authToken?: string;
+  nativeApplicationPilot?: boolean;
   initialSection?: "password" | "urls" | "tools";
   onClose: () => void;
   onSave: (defaults: CourseSebDefaults) => Promise<void>;
@@ -47,7 +50,7 @@ export function DefaultsDialog({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [section, setSection] = useState<"password" | "urls" | "tools">(initialSection);
+  const [section, setSection] = useState<"password" | "urls" | "tools" | "applications">(initialSection);
   const [showPasswordValidationErrors, setShowPasswordValidationErrors] = useState(false);
   const [showUrlValidationErrors, setShowUrlValidationErrors] = useState(false);
   const [showToolValidationErrors, setShowToolValidationErrors] = useState(false);
@@ -168,19 +171,36 @@ export function DefaultsDialog({
                 <small>{t("instructor.approvedStudentTools")}</small>
               </span>
             </button>
+            {nativeApplicationPilot && (
+              <button
+                className={clsx("settings-navigation-item", section === "applications" && "active")}
+                type="button"
+                aria-current={section === "applications" ? "page" : undefined}
+                onClick={() => setSection("applications")}
+              >
+                <Shield size={17} />
+                <span>
+                  <strong>{t("instructor.nativeSelection.title")}</strong>
+                </span>
+              </button>
+            )}
           </nav>
-          <DefaultsEditor
-            draft={draft}
-            setDraft={setDraft}
-            startPasswordEnabled={startPasswordEnabled}
-            setStartPasswordEnabled={setStartPasswordEnabled}
-            visibleSection={section}
-            showPasswordValidationErrors={showPasswordValidationErrors}
-            showUrlValidationErrors={showUrlValidationErrors}
-            showToolValidationErrors={showToolValidationErrors}
-            copyableToolIds={copyableToolIds}
-            onCopyTool={setToolToCopy}
-          />
+          {section === "applications" ? (
+            <NativeApplicationSelectionPanel courseId={courseId} authToken={authToken} />
+          ) : (
+            <DefaultsEditor
+              draft={draft}
+              setDraft={setDraft}
+              startPasswordEnabled={startPasswordEnabled}
+              setStartPasswordEnabled={setStartPasswordEnabled}
+              visibleSection={section}
+              showPasswordValidationErrors={showPasswordValidationErrors}
+              showUrlValidationErrors={showUrlValidationErrors}
+              showToolValidationErrors={showToolValidationErrors}
+              copyableToolIds={copyableToolIds}
+              onCopyTool={setToolToCopy}
+            />
+          )}
         </div>
         {error && (
           <div className="notice error">

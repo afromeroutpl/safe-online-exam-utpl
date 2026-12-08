@@ -644,3 +644,45 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Native application and authorized URL controls. */
+.native-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: #344054;
+  cursor: pointer;
+}
+
+.native-confirmation input[type="checkbox"] {
+  flex: 0 0 17px;
+  width: 17px;
+  min-width: 17px;
+  height: 17px;
+  min-height: 17px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: #395bc1;
+}
+
+.url-rule-row {
+  align-items: start;
+}
+
+.url-rule-row .rule-value-field {
+  gap: 8px;
+}
+
+.url-rule-row .field-help {
+  margin: 0;
+}
+
+.native-selection h3,
+.native-selection p {
+  margin: 0;
+}
+
+.native-selection .button {
+  justify-self: start;
+}

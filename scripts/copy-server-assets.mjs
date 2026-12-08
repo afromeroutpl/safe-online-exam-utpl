@@ -1,4 +1,4 @@
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { transform } from "esbuild";
@@ -12,6 +12,12 @@ await mkdir(destination, { recursive: true });
 await cp(source, destination, { recursive: true });
 await mkdir(migrationsDestination, { recursive: true });
 await cp(migrationsSource, migrationsDestination, { recursive: true });
+// Git does not preserve read permissions; normalize packaged SQL for the nonroot runtime.
+for (const entry of await readdir(migrationsDestination, { withFileTypes: true })) {
+  if (entry.isFile() && entry.name.endsWith(".sql")) {
+    await chmod(join(migrationsDestination, entry.name), 0o644);
+  }
+}
 
 const detectorPath = join(destination, "canvas-seb-detector.js");
 const detectorDirectory = join(source, "detector");

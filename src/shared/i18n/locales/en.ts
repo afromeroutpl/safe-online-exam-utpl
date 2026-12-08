@@ -3,6 +3,8 @@ export const en = {
   "server.quiz.nativeSelectionInvalid": "Invalid application selection.",
   "server.quiz.nativeSelectionLocked": "The institutional application policy is not optional.",
   "server.quiz.nativeSelectionUnavailable": "The institutional course context could not be verified.",
+  "instructor.nativeSelection.separateSave":
+    "Save application selection separately. Saving or resetting the other settings does not change this selection.",
   "instructor.nativeSelection.title": "Authorized applications",
   "instructor.nativeSelection.course": "Course defaults",
   "instructor.nativeSelection.inherit": "Inherit default",

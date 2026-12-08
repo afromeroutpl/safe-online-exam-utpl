@@ -39,7 +39,7 @@ export function UrlRuleEditor({
       {rules.map((rule) => {
         const validationError = urlRuleValidationMessage(rule, showValidationErrors);
         return (
-          <div className="rule-row" key={rule.id}>
+          <div className="rule-row url-rule-row" key={rule.id}>
             <select
               value={rule.match}
               disabled={disabled}
@@ -63,7 +63,7 @@ export function UrlRuleEditor({
               />
               {rule.match === "exact" && (
                 <>
-                  <label>
+                  <label className="native-confirmation">
                     <input
                       type="checkbox"
                       checked={!!rule.shortcut}
@@ -72,7 +72,7 @@ export function UrlRuleEditor({
                         update(rule.id, { shortcut: event.target.checked ? { label: "", kind: "web" } : undefined })
                       }
                     />
-                    {t("tools.showUrlShortcut")}
+                    <span>{t("tools.showUrlShortcut")}</span>
                   </label>
                   {rule.shortcut && (
                     <>
@@ -102,7 +102,7 @@ export function UrlRuleEditor({
                         <option value="web">{t("tools.urlShortcutWeb")}</option>
                         <option value="zoom-supervision">{t("tools.urlShortcutZoom")}</option>
                       </select>
-                      <small>{t("tools.urlShortcutHelp")}</small>
+                      <small className="field-help">{t("tools.urlShortcutHelp")}</small>
                     </>
                   )}
                 </>

@@ -5,6 +5,8 @@ export const es = {
   "server.quiz.nativeSelectionInvalid": "Selección de aplicación inválida.",
   "server.quiz.nativeSelectionLocked": "La política institucional de aplicaciones no es opcional.",
   "server.quiz.nativeSelectionUnavailable": "No se pudo verificar el contexto institucional del curso.",
+  "instructor.nativeSelection.separateSave":
+    "Guarda la selección de aplicaciones por separado. Guardar o restablecer los demás ajustes no modifica esta selección.",
   "instructor.nativeSelection.title": "Aplicaciones autorizadas",
   "instructor.nativeSelection.course": "Configuración del curso",
   "instructor.nativeSelection.inherit": "Heredar configuración",

@@ -13,13 +13,12 @@ interface SelectionView {
 export function NativeApplicationSelectionPanel({
   courseId,
   authToken,
-  items
+  contentId = ""
 }: {
   courseId: string;
   authToken?: string;
-  items: readonly { id: string; title: string }[];
+  contentId?: string;
 }) {
-  const [contentId, setContentId] = useState("");
   const [view, setView] = useState<SelectionView | null>(null);
   const [selection, setSelection] = useState<Selection>("inherit");
   const [confirmed, setConfirmed] = useState(false);
@@ -64,24 +63,15 @@ export function NativeApplicationSelectionPanel({
       setSaved(true);
     } catch (value) {
       setError(errorMessage(value, t("instructor.nativeSelection.error")));
+      setConfirmed(false);
     } finally {
       setBusy(false);
     }
   }
   return (
-    <section className="work-surface settings-section" aria-label={t("instructor.nativeSelection.title")}>
-      <h2>{t("instructor.nativeSelection.title")}</h2>
-      <label>
-        {t("admin.assessments")}{" "}
-        <select value={contentId} disabled={busy} onChange={(event) => setContentId(event.target.value)}>
-          <option value="">{t("instructor.nativeSelection.course")}</option>
-          {items.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title}
-            </option>
-          ))}
-        </select>
-      </label>
+    <section className="settings-section native-selection" aria-label={t("instructor.nativeSelection.title")}>
+      <h3>{t("instructor.nativeSelection.title")}</h3>
+      <p className="field-help">{t("instructor.nativeSelection.separateSave")}</p>
       {error && (
         <div className="notice error" role="alert">
           {error}
@@ -116,19 +106,19 @@ export function NativeApplicationSelectionPanel({
                 <option value="selected">{t("instructor.nativeSelection.selected")}</option>
                 <option value="excluded">{t("instructor.nativeSelection.excluded")}</option>
               </select>
-              <label>
+              <label className="native-confirmation">
                 <input
                   type="checkbox"
                   checked={confirmed}
                   disabled={busy}
                   onChange={(event) => setConfirmed(event.target.checked)}
-                />{" "}
-                {t("admin.nativePilot.confirm")}
+                />
+                <span>{t("admin.nativePilot.confirm")}</span>
               </label>
               <button
                 type="button"
                 className="button primary compact"
-                disabled={busy || !confirmed}
+                disabled={busy || !confirmed || selection === (contentId ? view.assessment : view.course)}
                 onClick={() => void save()}
               >
                 {t("instructor.nativeSelection.save")}
