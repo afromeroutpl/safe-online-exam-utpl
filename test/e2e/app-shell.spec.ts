@@ -1077,6 +1077,13 @@ test("renders the responsive root-account administrator workspace and controlled
       body: JSON.stringify({ success: true, presets: [adminPreset] })
     });
   });
+  await page.route("**/api/admin/native-applications/pilot", async (route) => {
+    expect(route.request().method()).toBe("GET");
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ success: true, policy: "required", courseIds: ["101"] })
+    });
+  });
   let operationalTermId = "22";
   const adminTerms = [
     { id: "22", name: "Fall 2026", startAt: "2026-07-01", endAt: "2026-12-31" },
@@ -1193,6 +1200,10 @@ test("renders the responsive root-account administrator workspace and controlled
 
   await page.getByRole("tab", { name: /Institution settings/u }).click();
   await expect(page.getByRole("heading", { name: "Approved exam tools" })).toBeVisible();
+  const nativePilot = page.getByRole("region", { name: "Native applications — pilot" });
+  await expect(nativePilot.getByText("Zoom Workplace — Windows · 1")).toBeVisible();
+  await expect(nativePilot.getByText("Required", { exact: true })).toBeVisible();
+  await expect(nativePilot.getByText("Connected pilot courses: 101")).toBeVisible();
   await expect(page.getByText("Desmos Graphing Calculator")).toBeVisible();
   await page.getByRole("button", { name: "Assign courses" }).click();
   const rolloutDialog = page.getByRole("dialog", { name: "Assign Desmos Graphing Calculator" });
