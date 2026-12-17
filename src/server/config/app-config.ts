@@ -92,6 +92,11 @@ export interface AppConfigSnapshot {
     nativeApplicationPilotCourses?: readonly string[];
     defaultQuitPassword?: string;
     requiredDomains: string[];
+    configGrantReuse: {
+      enabled: boolean;
+      ttlSeconds: number;
+      maxDownloads: number;
+    };
     configEncryption: {
       enabled: boolean;
       certificatePem?: string;
@@ -259,6 +264,11 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
       nativeApplicationPilotCourses: nativeApplicationPilotCourses(env.SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS),
       defaultQuitPassword: firstPresent(resolveSecretValue("SEB_QUIT_PASSWORD", env), env.DEFAULT_SEB_QUIT_PASSWORD),
       requiredDomains: splitList(firstPresent(env.SEB_REQUIRED_DOMAINS, DEFAULT_SEB_REQUIRED_DOMAINS)),
+      configGrantReuse: {
+        enabled: parseBoolean(firstPresent(env.SEB_CONFIG_GRANT_REUSE_ENABLED), false),
+        ttlSeconds: parseInteger(env.SEB_CONFIG_GRANT_REUSE_TTL_SECONDS, 120),
+        maxDownloads: parseInteger(env.SEB_CONFIG_GRANT_MAX_DOWNLOADS, 5)
+      },
       configEncryption: {
         enabled: parseBoolean(firstPresent(env.SEB_CONFIG_ENCRYPTION_ENABLED), true),
         certificatePem: normalizeMultilineSecret(firstPresent(env.SEB_CONFIG_ENCRYPTION_CERT_PEM)),
@@ -274,6 +284,17 @@ export function validateRuntimeConfig(snapshot: AppConfigSnapshot, env: NodeJS.P
   const cloudRunRuntime = isCloudRunRuntime(env);
   const errors: string[] = [];
   const schemaCompatibilityProfile = snapshot.database.schemaCompatibilityProfile;
+  if (env.SEB_CONFIG_GRANT_REUSE_ENABLED !== undefined && !isBooleanSetting(env.SEB_CONFIG_GRANT_REUSE_ENABLED)) {
+    errors.push("SEB_CONFIG_GRANT_REUSE_ENABLED must be a boolean in configuration");
+  }
+  if (
+    !isIntegerSettingInRange(env.SEB_CONFIG_GRANT_REUSE_TTL_SECONDS, snapshot.seb.configGrantReuse.ttlSeconds, 1, 600)
+  ) {
+    errors.push(`SEB_CONFIG_GRANT_REUSE_TTL_SECONDS must be an integer between 1 and 600 in configuration`);
+  }
+  if (!isIntegerSettingInRange(env.SEB_CONFIG_GRANT_MAX_DOWNLOADS, snapshot.seb.configGrantReuse.maxDownloads, 1, 20)) {
+    errors.push(`SEB_CONFIG_GRANT_MAX_DOWNLOADS must be an integer between 1 and 20 in configuration`);
+  }
   if (!isDatabaseSchemaCompatibilityProfile(schemaCompatibilityProfile)) {
     errors.push(
       `DATABASE_SCHEMA_COMPATIBILITY_PROFILE must be ${STRICT_DATABASE_SCHEMA_COMPATIBILITY_PROFILE} or ${GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE}`
@@ -678,6 +699,10 @@ function parseBoolean(value: string | undefined, fallback: boolean): boolean {
     return fallback;
   }
   return ["1", "true", "yes", "on"].includes(value.toLowerCase());
+}
+
+function isBooleanSetting(value: string): boolean {
+  return ["1", "0", "true", "false", "yes", "no", "on", "off"].includes(value.trim().toLowerCase());
 }
 
 function isExplicitlyFalse(value: string | undefined): boolean {

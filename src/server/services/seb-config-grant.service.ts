@@ -45,6 +45,19 @@ export interface ConsumedSebConfigGrant {
   nativePolicyReference?: NativeApplicationGrantReference;
 }
 
+export interface SebConfigGrantReuseSettings {
+  enabled: boolean;
+  ttlSeconds: number;
+  maxDownloads: number;
+}
+
+export interface SebConfigGrantDownloadAcquisition {
+  grant: ConsumedSebConfigGrant;
+  preparedConfigBytes?: Buffer;
+  preparedHandoffDocumentIds?: string[];
+  preparationToken?: string;
+}
+
 export interface SebLaunchAdmission {
   diagnosticsFlowId?: string;
   diagnosticsSubjectKey?: string;
@@ -93,7 +106,8 @@ export class SebConfigGrantService {
     contentId: string,
     settingsFingerprint: string,
     launchAdmission?: SebLaunchAdmission | null,
-    nativeSnapshot?: NativeApplicationSnapshot
+    nativeSnapshot?: NativeApplicationSnapshot,
+    configGrantReuseEligible = false
   ): Promise<string> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (
@@ -141,6 +155,7 @@ export class SebConfigGrantService {
         launchAdmissionRequired: !!launchAdmission,
         ...(launchAdmission ? { launchAdmission } : {}),
         requiresSessionHandoff: isVerifiedStudent(principal) && !isVerifiedInstructor(principal),
+        configGrantReuseEligible,
         expiresAt: new Date(Date.now() + GRANT_TTL_SECONDS * 1000)
       });
       if (claimed) {
@@ -217,25 +232,136 @@ export class SebConfigGrantService {
     if (!safeEqual(record.courseId, courseId) || !safeEqual(record.contentId, canonicalContentId)) {
       return null;
     }
-    return {
-      issuer: record.issuer,
-      subject: record.subject,
-      deploymentId: record.deploymentId,
-      canvasUserId: record.canvasUserId,
-      courseId: record.courseId,
-      contentId: record.contentId,
-      settingsFingerprint: record.settingsFingerprint,
-      ...(record.nativePolicyReference ? { nativePolicyReference: record.nativePolicyReference } : {}),
-      requiresSessionHandoff: record.requiresSessionHandoff,
-      launchAdmission: isCurrentLaunchAdmission(record.launchAdmission) ? record.launchAdmission : null,
-      launchAdmissionRequired: record.launchAdmissionRequired === true,
-      launchAttemptId:
-        record.launchAdmission &&
-        typeof record.launchAdmission === "object" &&
-        typeof (record.launchAdmission as Record<string, unknown>).attemptId === "string"
-          ? ((record.launchAdmission as Record<string, unknown>).attemptId as string)
-          : null
-    };
+    return consumedGrantFromRecord(record);
+  }
+
+  async acquireGrantForDownload(
+    token: string | undefined | null,
+    courseId: string,
+    contentId: string,
+    reuse: SebConfigGrantReuseSettings
+  ): Promise<SebConfigGrantDownloadAcquisition | null> {
+    const canonicalContentId = canonicalSebConfigContentId(contentId);
+    if (!canonicalContentId || !token || !/^[A-Za-z0-9_-]{43}$/u.test(token)) return null;
+    if (!reuse.enabled) {
+      const grant = await this.consumeGrant(token, courseId, canonicalContentId);
+      return grant ? { grant } : null;
+    }
+    const existing = await this.repositories.value.transientStates.get(grantDocumentId(token));
+    if (isConfigGrantRecord(existing) && existing.configGrantReuseEligible !== true) {
+      const grant = await this.consumeGrant(token, courseId, canonicalContentId);
+      return grant ? { grant } : null;
+    }
+
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      const preparationToken = randomBytes(16).toString("base64url");
+      const updated = await this.repositories.value.transientStates.update(grantDocumentId(token), (current) => {
+        if (!isConfigGrantRecord(current) || !isReusableGrant(current, courseId, canonicalContentId, reuse))
+          return null;
+        const now = Date.now();
+        const reuseExpiresAt = current.reuseExpiresAt ? new Date(current.reuseExpiresAt).getTime() : NaN;
+        const effectiveExpiry = Math.min(new Date(current.expiresAt).getTime(), reuseExpiresAt || Infinity);
+        if (!Number.isFinite(effectiveExpiry) || effectiveExpiry <= now) return null;
+        const maxDownloads = Number.isSafeInteger(current.maxDownloads) ? current.maxDownloads : reuse.maxDownloads;
+        const downloadCount = Number.isSafeInteger(current.downloadCount) ? current.downloadCount : 0;
+        if (downloadCount >= maxDownloads) return null;
+
+        const preparationState = current.preparationState;
+        const leaseExpiresAt = current.preparationLeaseExpiresAt
+          ? new Date(current.preparationLeaseExpiresAt).getTime()
+          : NaN;
+        if (current.preparedConfigBytes) {
+          return {
+            ...current,
+            downloadCount: downloadCount + 1,
+            maxDownloads,
+            preparationState: "ready"
+          };
+        }
+        if (preparationState === "preparing" && Number.isFinite(leaseExpiresAt) && leaseExpiresAt > now) {
+          return current;
+        }
+        return {
+          ...current,
+          reuseStartedAt: current.reuseStartedAt || new Date(now).toISOString(),
+          reuseExpiresAt: current.reuseExpiresAt || new Date(now + reuse.ttlSeconds * 1000).toISOString(),
+          downloadCount: downloadCount + 1,
+          maxDownloads,
+          preparationState: "preparing",
+          preparationOwner: preparationToken,
+          preparationLeaseExpiresAt: new Date(now + 30_000).toISOString()
+        };
+      });
+      if (!updated) return null;
+      if (!isConfigGrantRecord(updated)) return null;
+      const grant = consumedGrantFromRecord(updated);
+      if (updated.preparedConfigBytes) {
+        return {
+          grant,
+          preparedConfigBytes: Buffer.from(updated.preparedConfigBytes, "base64"),
+          preparedHandoffDocumentIds: Array.isArray(updated.preparedHandoffDocumentIds)
+            ? updated.preparedHandoffDocumentIds.filter((value: unknown): value is string => typeof value === "string")
+            : []
+        };
+      }
+      if (updated.preparationOwner === preparationToken) {
+        return { grant, preparationToken };
+      }
+      await delay(100);
+    }
+    return null;
+  }
+
+  async completeGrantPreparation(
+    token: string,
+    courseId: string,
+    contentId: string,
+    preparationToken: string,
+    configBytes: Buffer,
+    handoffDocumentIds: string[]
+  ): Promise<boolean> {
+    const canonicalContentId = canonicalSebConfigContentId(contentId);
+    if (!canonicalContentId || !/^[A-Za-z0-9_-]{43}$/u.test(token)) return false;
+    const updated = await this.repositories.value.transientStates.update(grantDocumentId(token), (current) => {
+      if (
+        !isConfigGrantRecord(current) ||
+        current.consumedAt ||
+        !safeEqual(current.courseId, courseId) ||
+        !safeEqual(current.contentId, canonicalContentId) ||
+        current.configGrantReuseEligible !== true ||
+        current.preparationState !== "preparing" ||
+        current.preparationOwner !== preparationToken ||
+        isExpired(current.expiresAt) ||
+        (current.reuseExpiresAt && isExpired(current.reuseExpiresAt))
+      ) {
+        return null;
+      }
+      return {
+        ...current,
+        preparationState: "ready",
+        preparedConfigBytes: configBytes.toString("base64"),
+        preparedHandoffDocumentIds: handoffDocumentIds,
+        preparationOwner: null,
+        preparationLeaseExpiresAt: null
+      };
+    });
+    return !!updated;
+  }
+
+  async failGrantPreparation(token: string, preparationToken: string): Promise<void> {
+    if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) return;
+    await this.repositories.value.transientStates.update(grantDocumentId(token), (current) => {
+      if (!current || current.preparationState !== "preparing" || current.preparationOwner !== preparationToken) {
+        return current;
+      }
+      return {
+        ...current,
+        preparationState: "idle",
+        downloadCount: Math.max(0, Number(current.downloadCount) - 1),
+        preparationOwner: null,
+        preparationLeaseExpiresAt: null
+      };
+    });
   }
 
   /**
@@ -246,7 +372,12 @@ export class SebConfigGrantService {
    * clients that fall back to a GET probe to burn the one-time grant before
    * they receive the configuration bytes.
    */
-  async validateGrant(token: string | undefined | null, courseId: string, contentId: string): Promise<boolean> {
+  async validateGrant(
+    token: string | undefined | null,
+    courseId: string,
+    contentId: string,
+    reuse?: SebConfigGrantReuseSettings
+  ): Promise<boolean> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (!canonicalContentId || !token || !/^[A-Za-z0-9_-]{43}$/u.test(token)) {
       return false;
@@ -256,6 +387,9 @@ export class SebConfigGrantService {
       isConfigGrantRecord(record) &&
       !record.consumedAt &&
       !isExpired(record.expiresAt) &&
+      (!reuse?.enabled ||
+        record.configGrantReuseEligible !== true ||
+        isReusableGrant(record, courseId, canonicalContentId, reuse)) &&
       safeEqual(record.courseId, courseId) &&
       safeEqual(record.contentId, canonicalContentId)
     );
@@ -321,7 +455,7 @@ export function isNativePolicyReference(value: unknown): value is NativeApplicat
   );
 }
 
-function isConfigGrantRecord(record: TransientStateRecord | null): record is TransientStateRecord & {
+type ConfigGrantRecord = TransientStateRecord & {
   issuer: string;
   deploymentId: string;
   subject: string;
@@ -331,7 +465,9 @@ function isConfigGrantRecord(record: TransientStateRecord | null): record is Tra
   settingsFingerprint: string;
   requiresSessionHandoff: boolean;
   nativePolicyReference?: NativeApplicationGrantReference;
-} {
+};
+
+function isConfigGrantRecord(record: TransientStateRecord | null): record is ConfigGrantRecord {
   return (
     record?.kind === "seb-config-grant" &&
     record.version === 1 &&
@@ -354,6 +490,53 @@ function isConfigGrantRecord(record: TransientStateRecord | null): record is Tra
     typeof record.requiresSessionHandoff === "boolean" &&
     (record.nativePolicyReference === undefined || isNativePolicyReference(record.nativePolicyReference))
   );
+}
+
+function consumedGrantFromRecord(record: ConfigGrantRecord): ConsumedSebConfigGrant {
+  return {
+    issuer: record.issuer,
+    subject: record.subject,
+    deploymentId: record.deploymentId,
+    canvasUserId: record.canvasUserId,
+    courseId: record.courseId,
+    contentId: record.contentId,
+    settingsFingerprint: record.settingsFingerprint,
+    ...(record.nativePolicyReference ? { nativePolicyReference: record.nativePolicyReference } : {}),
+    requiresSessionHandoff: record.requiresSessionHandoff,
+    launchAdmission: isCurrentLaunchAdmission(record.launchAdmission) ? record.launchAdmission : null,
+    launchAdmissionRequired: record.launchAdmissionRequired === true,
+    launchAttemptId:
+      record.launchAdmission &&
+      typeof record.launchAdmission === "object" &&
+      typeof (record.launchAdmission as Record<string, unknown>).attemptId === "string"
+        ? ((record.launchAdmission as Record<string, unknown>).attemptId as string)
+        : null
+  };
+}
+
+function isReusableGrant(
+  record: ConfigGrantRecord,
+  courseId: string,
+  contentId: string,
+  reuse: SebConfigGrantReuseSettings
+): boolean {
+  if (
+    !record.configGrantReuseEligible ||
+    record.consumedAt ||
+    !safeEqual(record.courseId, courseId) ||
+    !safeEqual(record.contentId, contentId)
+  ) {
+    return false;
+  }
+  const reuseExpiresAt = record.reuseExpiresAt ? new Date(record.reuseExpiresAt).getTime() : Infinity;
+  const maxDownloads = Number.isSafeInteger(record.maxDownloads) ? record.maxDownloads : reuse.maxDownloads;
+  return (
+    !isExpired(record.expiresAt) && reuseExpiresAt > Date.now() && (Number(record.downloadCount) || 0) < maxDownloads
+  );
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 function isBrowserLaunchHandoffRecord(record: TransientStateRecord | null): record is TransientStateRecord & {

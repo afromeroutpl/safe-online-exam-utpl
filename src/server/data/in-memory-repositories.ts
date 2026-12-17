@@ -67,7 +67,10 @@ export class InMemoryCollectionStore<T extends Record<string, any>> implements C
   }
 
   async update(id: string, updater: (current: T | null) => T | null): Promise<T | null> {
-    const updated = updater(await this.get(id));
+    // Keep the read/transform/write sequence synchronous so concurrent local
+    // callers have the same atomic update semantics as PostgreSQL FOR UPDATE.
+    const current = this.documents.get(id);
+    const updated = updater(current ? withDocumentId(id, current) : null);
     return updated ? this.save(id, updated) : null;
   }
 

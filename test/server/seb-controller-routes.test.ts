@@ -1677,15 +1677,22 @@ describe("SebController route contracts", () => {
   it.each([
     {
       startPassword: undefined,
+      reuseEnabled: false,
       expectedMode: "protocol"
     },
     {
       startPassword: "test-start-passphrase",
+      reuseEnabled: false,
       expectedMode: "download"
+    },
+    {
+      startPassword: "test-start-passphrase",
+      reuseEnabled: true,
+      expectedMode: "protocol"
     }
   ])(
     "consumes a signed one-time direct LTI launch in $expectedMode mode and rejects replay",
-    async ({ startPassword, expectedMode }) => {
+    async ({ startPassword, reuseEnabled, expectedMode }) => {
       const setting = {
         quizId: "23455",
         courseId: "course-1",
@@ -1698,6 +1705,7 @@ describe("SebController route contracts", () => {
         externalTools: []
       };
       const { controller, assessments, configGrants } = controllerWith({
+        configGrantReuse: reuseEnabled ? { enabled: true, ttlSeconds: 120, maxDownloads: 5 } : undefined,
         assessments: {
           getQuiz: vi.fn().mockResolvedValue({
             id: "23455",
@@ -1729,7 +1737,8 @@ describe("SebController route contracts", () => {
         "course-1",
         "classicquiz_23455",
         expect.any(String),
-        expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) })
+        expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) }),
+        ...(startPassword ? [true] : [])
       );
       expect(assessments.isCourseResetInProgress).toHaveBeenCalledWith("course-1");
       expect(response.setHeader).toHaveBeenCalledWith("cache-control", "private, no-store");
@@ -1944,7 +1953,7 @@ function controllerWith(options: Record<string, any> = {}) {
     ...options.ltiState
   };
   const controller = new SebController(
-    configDouble() as any,
+    configDouble(options.configGrantReuse) as any,
     ltiService as any,
     ltiState as any,
     assessments as any,
@@ -1959,7 +1968,7 @@ function controllerWith(options: Record<string, any> = {}) {
   return { controller, assessments, sebDetector, configGrants, ltiService, ltiState, distributedAdmission, canvasApi };
 }
 
-function configDouble() {
+function configDouble(configGrantReuse?: Record<string, unknown>) {
   return {
     getApplicationBaseUrl: () => "https://tool.example.edu",
     getCanvasDomain: () => "https://canvas.example.edu",
@@ -1970,6 +1979,7 @@ function configDouble() {
       seb: {
         defaultQuitPassword: "managed-server-exit",
         requiredDomains: [],
+        configGrantReuse: configGrantReuse || { enabled: false, ttlSeconds: 120, maxDownloads: 5 },
         configEncryption: {
           enabled: false
         }

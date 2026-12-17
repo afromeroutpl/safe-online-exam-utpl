@@ -42,6 +42,7 @@ import { SebAccessProofService } from "../services/seb-access-proof.service.js";
 import {
   canonicalSebConfigContentId,
   sameSebConfigSettingsFingerprint,
+  type SebConfigGrantDownloadAcquisition,
   type SebBrowserLaunchPurpose,
   SebConfigGrantRateLimitError,
   SebConfigGrantService
@@ -192,7 +193,8 @@ export class SebController {
         target.canonicalContentId,
         target.settingsFingerprint,
         launchAdmission,
-        ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : [])
+        ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : []),
+        ...(target.setting.startPassword ? ([true] as const) : [])
       );
       if (
         !(await this.finalizeCourseScopedGrant(
@@ -208,7 +210,7 @@ export class SebController {
       }
       const configPath = sebConfigPath(courseId, target.canonicalContentId, grant);
       const sebLaunchUrl = sebSchemeUrl(request, configPath, this.config.getApplicationBaseUrl());
-      const launchMode = target.setting.startPassword ? "download" : "protocol";
+      const launchMode = target.setting.startPassword && !this.grantReuseSettings().enabled ? "download" : "protocol";
       const launchPurpose: SebBrowserLaunchPurpose =
         body.handoffPurpose === "student-list" ? "student-list" : "assessment";
       const browserReturnUrl = this.canvasCourseHomeUrl(courseId);
@@ -496,7 +498,14 @@ export class SebController {
       response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
       return;
     }
-    const consumedGrant = await this.configGrants.consumeGrant(grant, courseId, canonicalContentId);
+    const reuse = this.grantReuseSettings();
+    const acquisition =
+      typeof this.configGrants.acquireGrantForDownload === "function"
+        ? await this.configGrants.acquireGrantForDownload(grant, courseId, canonicalContentId, reuse)
+        : ((await this.configGrants
+            .consumeGrant(grant, courseId, canonicalContentId)
+            .then((value) => (value ? { grant: value } : null))) as SebConfigGrantDownloadAcquisition | null);
+    const consumedGrant = acquisition?.grant || null;
     if (consumedGrant)
       diagnostics.bind({
         courseId,
@@ -543,14 +552,19 @@ export class SebController {
         response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
         return;
       }
-      const generated = await this.generateConfigForGrant(
-        courseId,
-        canonicalContentId,
-        target,
-        consumedGrant.canvasUserId,
-        consumedGrant.requiresSessionHandoff,
-        consumedGrant.launchAdmission
-      );
+      const generated = acquisition?.preparedConfigBytes
+        ? {
+            buffer: acquisition.preparedConfigBytes,
+            handoffDocumentIds: acquisition.preparedHandoffDocumentIds || []
+          }
+        : await this.generateConfigForGrant(
+            courseId,
+            canonicalContentId,
+            target,
+            consumedGrant.canvasUserId,
+            consumedGrant.requiresSessionHandoff,
+            consumedGrant.launchAdmission
+          );
       const current = await this.finalizeCourseScopedGrant(
         courseId,
         target,
@@ -560,8 +574,28 @@ export class SebController {
         !consumedGrant.launchAdmission
       );
       if (!current) {
+        await this.sessionHandoff?.revokeConfigs(generated.handoffDocumentIds);
+        if (acquisition?.preparationToken) {
+          await this.configGrants.failGrantPreparation(grant || "", acquisition.preparationToken);
+        }
         response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
         return;
+      }
+      if (acquisition && acquisition.preparationToken) {
+        const prepared = await this.configGrants.completeGrantPreparation(
+          grant!,
+          courseId,
+          canonicalContentId,
+          acquisition.preparationToken,
+          generated.buffer,
+          generated.handoffDocumentIds
+        );
+        if (!prepared) {
+          await this.sessionHandoff?.revokeConfigs(generated.handoffDocumentIds);
+          await this.configGrants.failGrantPreparation(grant || "", acquisition.preparationToken);
+          response.status(403).setHeader("cache-control", "no-store").send(serverMessage("server.seb.invalidGrant"));
+          return;
+        }
       }
       // Certificate validity may change while a configuration is in the short
       // single-flight cache. Recheck it before serving encrypted output.
@@ -584,6 +618,9 @@ export class SebController {
         })
       );
     } catch (error) {
+      if (acquisition?.preparationToken) {
+        await this.configGrants.failGrantPreparation(grant || "", acquisition.preparationToken);
+      }
       if (error instanceof NativeApplicationPilotError) {
         response
           .status(409)
@@ -620,7 +657,13 @@ export class SebController {
     @Query("grant") grant?: string
   ): Promise<void> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
-    if (!canonicalContentId || !(await this.configGrants.validateGrant(grant, courseId, canonicalContentId))) {
+    const reuse = this.grantReuseSettings();
+    const valid = canonicalContentId
+      ? reuse.enabled
+        ? await this.configGrants.validateGrant(grant, courseId, canonicalContentId, reuse)
+        : await this.configGrants.validateGrant(grant, courseId, canonicalContentId)
+      : false;
+    if (!valid) {
       response.status(403).setHeader("cache-control", "no-store").send();
       return;
     }
@@ -1366,7 +1409,8 @@ export class SebController {
           target.canonicalContentId,
           target.settingsFingerprint,
           launchAdmission,
-          ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : [])
+          ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : []),
+          ...(target.setting.startPassword ? ([true] as const) : [])
         );
         if (
           !(await this.finalizeCourseScopedGrant(
@@ -1398,7 +1442,7 @@ export class SebController {
               sebLaunchUrl: sebSchemeUrl(request, configPath, this.config.getApplicationBaseUrl()),
               browserReturnUrl: this.canvasCourseHomeUrl(resolved.content.courseId),
               launchPurpose: "assessment",
-              launchMode: target.setting.startPassword ? "download" : "protocol"
+              launchMode: target.setting.startPassword && !this.grantReuseSettings().enabled ? "download" : "protocol"
             }
           })
         );
@@ -1925,6 +1969,16 @@ export class SebController {
 
   private applicationBaseUrl(): string {
     return this.contentCoordinator.applicationBaseUrl();
+  }
+
+  private grantReuseSettings() {
+    return (
+      this.config.value.seb.configGrantReuse || {
+        enabled: false,
+        ttlSeconds: 120,
+        maxDownloads: 5
+      }
+    );
   }
 
   private examToolPayloads(tools?: ExternalToolConfig[] | null): Array<{ id: string; label: string; url: string }> {
