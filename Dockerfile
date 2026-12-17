@@ -48,6 +48,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY . .
+
+# Preserve the retired installer's non-executable mode on Windows build hosts.
+RUN chmod 0644 scripts/install-seb-config-cert-login-keychain.sh
+
 RUN --network=none npm run typecheck
 RUN --network=none npm run lint
 RUN --network=none npm run format:check
