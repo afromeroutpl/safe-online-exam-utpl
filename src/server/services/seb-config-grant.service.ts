@@ -30,7 +30,24 @@ export interface SebBrowserLaunchHandoff extends Record<string, unknown> {
   launchMode?: SebBrowserLaunchMode;
 }
 
+export interface SebExamGrantBinding {
+  sessionId: string;
+  credentialHash: string;
+}
+
+function isExamGrantBinding(value: unknown): value is SebExamGrantBinding {
+  if (!value || typeof value !== "object") return false;
+  const binding = value as Partial<SebExamGrantBinding>;
+  return (
+    typeof binding.sessionId === "string" &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/iu.test(binding.sessionId) &&
+    typeof binding.credentialHash === "string" &&
+    /^[a-f0-9]{64}$/u.test(binding.credentialHash)
+  );
+}
+
 export interface ConsumedSebConfigGrant {
+  examSessionBinding?: SebExamGrantBinding;
   issuer: string;
   subject: string;
   deploymentId: string;
@@ -107,7 +124,8 @@ export class SebConfigGrantService {
     settingsFingerprint: string,
     launchAdmission?: SebLaunchAdmission | null,
     nativeSnapshot?: NativeApplicationSnapshot,
-    configGrantReuseEligible = false
+    configGrantReuseEligible = false,
+    examSessionBinding?: SebExamGrantBinding
   ): Promise<string> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     if (
@@ -119,6 +137,12 @@ export class SebConfigGrantService {
       !settingsFingerprint
     ) {
       throw new Error("Verified LTI principal does not match this SEB configuration");
+    }
+    if (
+      examSessionBinding !== undefined &&
+      (!isExamGrantBinding(examSessionBinding) || !isVerifiedStudent(principal) || isVerifiedInstructor(principal))
+    ) {
+      throw new Error("Invalid exclusive SEB session binding");
     }
     const nativePolicyReference = nativeSnapshot?.grantReferenceFor(courseId, canonicalContentId);
     if (
@@ -156,6 +180,7 @@ export class SebConfigGrantService {
         ...(launchAdmission ? { launchAdmission } : {}),
         requiresSessionHandoff: isVerifiedStudent(principal) && !isVerifiedInstructor(principal),
         configGrantReuseEligible,
+        ...(examSessionBinding ? { examSessionBinding } : {}),
         expiresAt: new Date(Date.now() + GRANT_TTL_SECONDS * 1000)
       });
       if (claimed) {
@@ -456,6 +481,7 @@ export function isNativePolicyReference(value: unknown): value is NativeApplicat
 }
 
 type ConfigGrantRecord = TransientStateRecord & {
+  examSessionBinding?: SebExamGrantBinding;
   issuer: string;
   deploymentId: string;
   subject: string;
@@ -488,12 +514,14 @@ function isConfigGrantRecord(record: TransientStateRecord | null): record is Con
     typeof record.settingsFingerprint === "string" &&
     !!record.settingsFingerprint &&
     typeof record.requiresSessionHandoff === "boolean" &&
+    (record.examSessionBinding === undefined || isExamGrantBinding(record.examSessionBinding)) &&
     (record.nativePolicyReference === undefined || isNativePolicyReference(record.nativePolicyReference))
   );
 }
 
 function consumedGrantFromRecord(record: ConfigGrantRecord): ConsumedSebConfigGrant {
   return {
+    ...(record.examSessionBinding ? { examSessionBinding: record.examSessionBinding } : {}),
     issuer: record.issuer,
     subject: record.subject,
     deploymentId: record.deploymentId,

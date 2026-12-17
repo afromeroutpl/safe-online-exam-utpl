@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { serverMessage } from "../http/server-i18n.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { Controller, Get, Head, Post, Param, Query, Req, Res, Body, Headers } from "@nestjs/common";
@@ -43,10 +44,12 @@ import {
   canonicalSebConfigContentId,
   sameSebConfigSettingsFingerprint,
   type SebConfigGrantDownloadAcquisition,
+  type SebExamGrantBinding,
   type SebBrowserLaunchPurpose,
   SebConfigGrantRateLimitError,
   SebConfigGrantService
 } from "../services/seb-config-grant.service.js";
+import { SebExamSessionService } from "../services/seb-exam-session.service.js";
 import { SebConfigKeyService } from "../services/seb-config-key.service.js";
 import { SebConfigurationService } from "../services/seb-configuration.service.js";
 import { SebDetector } from "../services/seb-detector.service.js";
@@ -100,7 +103,8 @@ export class SebController {
     private readonly distributedAdmission: DistributedAdmissionService,
     private readonly canvasApi?: CanvasApiService,
     private readonly sessionHandoff?: SebSessionHandoffService,
-    private readonly repositories?: RepositoryProvider
+    private readonly repositories?: RepositoryProvider,
+    private readonly examSessions?: SebExamSessionService
   ) {
     this.contentCoordinator = new SebContentCoordinator(
       config,
@@ -186,6 +190,7 @@ export class SebController {
         });
       }
       const launchAdmission = await this.contentCoordinator.authorizeLaunch(principal, target);
+      const examBinding = await this.reserveExamGrant(request, principal, courseId, target.canonicalContentId);
       const grant = await this.configGrants.mintGrant(
         request,
         principal,
@@ -194,7 +199,8 @@ export class SebController {
         target.settingsFingerprint,
         launchAdmission,
         target.nativeSnapshot,
-        Boolean(target.setting.startPassword)
+        Boolean(target.setting.startPassword),
+        ...(examBinding ? ([examBinding] as const) : [])
       );
       if (
         !(await this.finalizeCourseScopedGrant(
@@ -241,6 +247,9 @@ export class SebController {
         expiresInSeconds: this.configGrants.getTokenTtlSeconds()
       };
     } catch (error) {
+      if (error instanceof ExamReservationDenied) {
+        return apiError(409, serverMessage("server.seb.exclusiveSessionDenied"), { error_code: error.reason });
+      }
       if (error instanceof NativeApplicationPilotError) {
         return apiError(409, serverMessage("server.seb.nativePilotUnavailable"), {
           error_code: "NATIVE_APPLICATION_POLICY_UNAVAILABLE"
@@ -1402,6 +1411,12 @@ export class SebController {
           return;
         }
         const launchAdmission = await this.contentCoordinator.authorizeLaunch(principal, target);
+        const examBinding = await this.reserveExamGrant(
+          request,
+          principal,
+          resolved.content.courseId,
+          target.canonicalContentId
+        );
         const grant = await this.configGrants.mintGrant(
           request,
           principal,
@@ -1410,7 +1425,8 @@ export class SebController {
           target.settingsFingerprint,
           launchAdmission,
           target.nativeSnapshot,
-          Boolean(target.setting.startPassword)
+          Boolean(target.setting.startPassword),
+          ...(examBinding ? ([examBinding] as const) : [])
         );
         if (
           !(await this.finalizeCourseScopedGrant(
@@ -1448,6 +1464,13 @@ export class SebController {
         );
         return;
       } catch (error) {
+        if (error instanceof ExamReservationDenied) {
+          response
+            .status(409)
+            .setHeader("cache-control", "no-store")
+            .send(serverMessage("server.seb.exclusiveSessionDenied"));
+          return;
+        }
         if (error instanceof NativeApplicationPilotError) {
           response
             .status(409)
@@ -1971,6 +1994,26 @@ export class SebController {
     return this.contentCoordinator.applicationBaseUrl();
   }
 
+  private async reserveExamGrant(
+    request: Request,
+    principal: VerifiedLtiPrincipal,
+    courseId: string,
+    contentId: string
+  ): Promise<SebExamGrantBinding | undefined> {
+    const settings = this.config.value.seb.examSession;
+    if (!settings?.enabled || !requiresStudentSessionHandoff(principal)) return undefined;
+    if (!this.examSessions || !request.session || !request.sessionID || !this.config.value.security.sessionSecret) {
+      throw new Error("Exclusive SEB session infrastructure unavailable");
+    }
+    const key = { canvasIssuer: principal.issuer, canvasUserId: principal.canvasUserId, courseId, contentId };
+    const credential = createHmac("sha256", this.config.value.security.sessionSecret)
+      .update(JSON.stringify(["seb-exclusive-session-v1", request.sessionID, key]))
+      .digest("base64url");
+    const result = await this.examSessions.reserve(request, key, credential, settings.ipPolicy);
+    if (!result.allowed) throw new ExamReservationDenied(result.reason);
+    return { sessionId: result.sessionId, credentialHash: this.examSessions.hashCredential(credential) };
+  }
+
   private grantReuseSettings() {
     return (
       this.config.value.seb.configGrantReuse || {
@@ -2049,4 +2092,10 @@ function logConfigGrantDenial(attemptId: string | undefined, reason: string, sta
       status
     })
   );
+}
+
+class ExamReservationDenied extends Error {
+  constructor(readonly reason: "DUPLICATE_SESSION" | "IP_CHANGE" | "SESSION_NOT_FOUND") {
+    super("Exclusive SEB session denied");
+  }
 }

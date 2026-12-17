@@ -772,6 +772,42 @@ describe("SebController route contracts", () => {
     expect(canvasApi.dismissStudentReadinessPrompt).toHaveBeenCalledWith("student-1");
   });
 
+  it("denies grant issuance when the exclusive reservation rejects the learner", async () => {
+    const reserve = vi.fn().mockResolvedValue({ allowed: false, reason: "DUPLICATE_SESSION" });
+    const { controller, configGrants } = controllerWith({
+      examSession: { enabled: true, ipPolicy: "STRICT" },
+      examSessions: { reserve },
+      assessments: {
+        getSebSettingForQuiz: vi
+          .fn()
+          .mockResolvedValue({
+            quizId: "23455",
+            courseId: "course-1",
+            sebRequired: true,
+            enabled: true,
+            accessCode: "ACCESS",
+            urlRules: [],
+            externalTools: []
+          }),
+        getQuiz: vi.fn().mockResolvedValue({ id: "23455", courseId: "course-1", title: "Midterm" })
+      }
+    });
+    const token = createSebConfigGrantActionToken(configDouble() as any, "student-1", "course-1", {
+      subject: "opaque-student-1",
+      deploymentId: "deployment-1",
+      sessionId: "session-1"
+    });
+    await expect(
+      controller.issueConfigGrant(
+        requestDouble("/api/seb/config-grant/course-1/classicquiz_23455", token),
+        "course-1",
+        "classicquiz_23455"
+      )
+    ).rejects.toMatchObject({ status: 409 });
+    expect(reserve).toHaveBeenCalledOnce();
+    expect(configGrants.mintGrant).not.toHaveBeenCalled();
+  });
+
   it("recovers a learner config grant from stale global state using learner-scoped Canvas visibility", async () => {
     const { controller, configGrants } = controllerWith({
       assessments: {
@@ -1956,7 +1992,7 @@ function controllerWith(options: Record<string, any> = {}) {
     ...options.ltiState
   };
   const controller = new SebController(
-    configDouble(options.configGrantReuse) as any,
+    configDouble(options.configGrantReuse, options.examSession) as any,
     ltiService as any,
     ltiState as any,
     assessments as any,
@@ -1966,12 +2002,15 @@ function controllerWith(options: Record<string, any> = {}) {
     proofService,
     configGrants as any,
     distributedAdmission as any,
-    canvasApi as any
+    canvasApi as any,
+    undefined,
+    undefined,
+    options.examSessions
   );
   return { controller, assessments, sebDetector, configGrants, ltiService, ltiState, distributedAdmission, canvasApi };
 }
 
-function configDouble(configGrantReuse?: Record<string, unknown>) {
+function configDouble(configGrantReuse?: Record<string, unknown>, examSession?: Record<string, unknown>) {
   return {
     getApplicationBaseUrl: () => "https://tool.example.edu",
     getCanvasDomain: () => "https://canvas.example.edu",
@@ -1980,6 +2019,7 @@ function configDouble(configGrantReuse?: Record<string, unknown>) {
     value: {
       security: { sessionSecret: "test-session-secret" },
       seb: {
+        examSession,
         defaultQuitPassword: "managed-server-exit",
         requiredDomains: [],
         configGrantReuse: configGrantReuse || { enabled: false, ttlSeconds: 120, maxDownloads: 5 },

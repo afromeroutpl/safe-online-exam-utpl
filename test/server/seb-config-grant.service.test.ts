@@ -32,6 +32,31 @@ describe("SebConfigGrantService", () => {
     await expect(service.consumeGrant(token, "course-1", "classicquiz_101")).resolves.toBeNull();
   });
 
+  it("preserves the exclusive session binding when consuming a grant", async () => {
+    const service = grantService();
+    const binding = { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) };
+    const token = await service.mintGrant(
+      requestDouble(),
+      principal(),
+      "course-1",
+      "101",
+      "fingerprint",
+      undefined,
+      undefined,
+      false,
+      binding
+    );
+    await expect(service.consumeGrant(token, "course-1", "classicquiz_101")).resolves.toMatchObject({
+      examSessionBinding: binding
+    });
+    await expect(
+      service.mintGrant(requestDouble(), principal(), "course-1", "101", "fingerprint", undefined, undefined, false, {
+        ...binding,
+        credentialHash: "invalid"
+      })
+    ).rejects.toThrow("Invalid exclusive SEB session binding");
+  });
+
   it("carries a current learner admission and rejects it after expiry", async () => {
     const service = grantService();
     const fingerprint = sebConfigSettingsFingerprint("course-1", "101", classicSetting(), FINGERPRINT_SECRET);

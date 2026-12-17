@@ -977,6 +977,8 @@ export const en = {
   "server.seb.connectionRequired": "Canvas connection is required before opening Safe Online Exam.",
   "server.seb.notConfigured": "Safe Online Exam is not fully configured for this assessment.",
   "server.seb.configChanged": "Safe Online Exam configuration changed while this launch was being prepared.",
+  "server.seb.exclusiveSessionDenied":
+    "An exclusive exam session is already reserved or your connection has changed. Contact your exam supervisor.",
   "server.seb.configRateLimit": "Too many configuration requests",
   "server.seb.availabilityUnverified": "Canvas availability could not be verified right now.",
   "server.seb.assessmentUnavailable":

@@ -1042,6 +1042,8 @@ export const es = {
   "server.seb.connectionRequired": "Debes conectar Canvas antes de abrir Safe Online Exam.",
   "server.seb.notConfigured": "Safe Online Exam no está configurado completamente para esta evaluación.",
   "server.seb.configChanged": "La configuración de Safe Online Exam cambió mientras se preparaba el lanzamiento.",
+  "server.seb.exclusiveSessionDenied":
+    "Ya existe una sesión exclusiva reservada o tu conexión ha cambiado. Contacta al supervisor de la evaluación.",
   "server.seb.configRateLimit": "Demasiadas solicitudes de configuración",
   "server.seb.availabilityUnverified": "No se pudo verificar la disponibilidad en Canvas en este momento.",
   "server.seb.assessmentUnavailable":
