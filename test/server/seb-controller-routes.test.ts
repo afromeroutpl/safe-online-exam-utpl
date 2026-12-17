@@ -808,7 +808,9 @@ describe("SebController route contracts", () => {
       "course-1",
       "classicquiz_23455",
       expect.any(String),
-      expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) })
+      expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) }),
+      undefined,
+      false
     );
   });
 
@@ -1738,7 +1740,8 @@ describe("SebController route contracts", () => {
         "classicquiz_23455",
         expect.any(String),
         expect.objectContaining({ method: "learner_canvas", expiresAt: expect.any(String) }),
-        ...(startPassword ? [true] : [])
+        undefined,
+        Boolean(startPassword)
       );
       expect(assessments.isCourseResetInProgress).toHaveBeenCalledWith("course-1");
       expect(response.setHeader).toHaveBeenCalledWith("cache-control", "private, no-store");

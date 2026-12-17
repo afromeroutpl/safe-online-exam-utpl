@@ -193,8 +193,8 @@ export class SebController {
         target.canonicalContentId,
         target.settingsFingerprint,
         launchAdmission,
-        ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : []),
-        ...(target.setting.startPassword ? ([true] as const) : [])
+        target.nativeSnapshot,
+        Boolean(target.setting.startPassword)
       );
       if (
         !(await this.finalizeCourseScopedGrant(
@@ -1409,8 +1409,8 @@ export class SebController {
           target.canonicalContentId,
           target.settingsFingerprint,
           launchAdmission,
-          ...(target.nativeSnapshot ? ([target.nativeSnapshot] as const) : []),
-          ...(target.setting.startPassword ? ([true] as const) : [])
+          target.nativeSnapshot,
+          Boolean(target.setting.startPassword)
         );
         if (
           !(await this.finalizeCourseScopedGrant(
