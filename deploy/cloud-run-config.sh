@@ -93,6 +93,9 @@ cloudrun_load_environment() {
   : "${OAUTH_TOKEN_ENCRYPTION_MODE:=enforce}"
   : "${OAUTH_TOKEN_ENCRYPTION_ACTIVE_KEY_ID:=primary}"
   : "${SEB_CONFIG_ENCRYPTION_ENABLED:=true}"
+  : "${SEB_CONFIG_GRANT_REUSE_ENABLED:=false}"
+  : "${SEB_CONFIG_GRANT_REUSE_TTL_SECONDS:=120}"
+  : "${SEB_CONFIG_GRANT_MAX_DOWNLOADS:=5}"
   : "${LTI_ISSUER:=https://canvas.instructure.com}"
   : "${LTI_KEY_SET_URL:=https://sso.canvaslms.com/api/lti/security/jwks}"
   : "${LTI_AUTH_URL:=https://sso.canvaslms.com/api/lti/authorize_redirect}"
@@ -364,6 +367,11 @@ cloudrun_validate_base() {
   [[ "$OAUTH_TOKEN_ENCRYPTION_ACTIVE_KEY_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] ||
     cloudrun_usage_error "OAUTH_TOKEN_ENCRYPTION_ACTIVE_KEY_ID is invalid"
   cloudrun_validate_boolean SEB_CONFIG_ENCRYPTION_ENABLED "$SEB_CONFIG_ENCRYPTION_ENABLED"
+  cloudrun_validate_boolean SEB_CONFIG_GRANT_REUSE_ENABLED "$SEB_CONFIG_GRANT_REUSE_ENABLED"
+  [[ "$SEB_CONFIG_GRANT_REUSE_TTL_SECONDS" =~ ^[1-9][0-9]*$ && "$SEB_CONFIG_GRANT_REUSE_TTL_SECONDS" -le 600 ]] ||
+    cloudrun_usage_error "SEB_CONFIG_GRANT_REUSE_TTL_SECONDS must be an integer between 1 and 600"
+  [[ "$SEB_CONFIG_GRANT_MAX_DOWNLOADS" =~ ^[1-9][0-9]*$ && "$SEB_CONFIG_GRANT_MAX_DOWNLOADS" -le 20 ]] ||
+    cloudrun_usage_error "SEB_CONFIG_GRANT_MAX_DOWNLOADS must be an integer between 1 and 20"
   cloudrun_validate_boolean ALLOW_EXISTING_DATABASE_USER "$ALLOW_EXISTING_DATABASE_USER"
   [[ "$CLOUD_SQL_API_READY_TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] ||
     cloudrun_usage_error "CLOUD_SQL_API_READY_TIMEOUT_SECONDS must be a positive integer"
@@ -758,6 +766,9 @@ cloudrun_environment_csv() {
     ",OAUTH_TOKEN_ENCRYPTION_MODE=$OAUTH_TOKEN_ENCRYPTION_MODE" \
     ",OAUTH_TOKEN_ENCRYPTION_ACTIVE_KEY_ID=$OAUTH_TOKEN_ENCRYPTION_ACTIVE_KEY_ID" \
     ",SEB_CONFIG_ENCRYPTION_ENABLED=$SEB_CONFIG_ENCRYPTION_ENABLED" \
+    ",SEB_CONFIG_GRANT_REUSE_ENABLED=$SEB_CONFIG_GRANT_REUSE_ENABLED" \
+    ",SEB_CONFIG_GRANT_REUSE_TTL_SECONDS=$SEB_CONFIG_GRANT_REUSE_TTL_SECONDS" \
+    ",SEB_CONFIG_GRANT_MAX_DOWNLOADS=$SEB_CONFIG_GRANT_MAX_DOWNLOADS" \
     ",DATABASE_HOST=/cloudsql/$CLOUDRUN_CONNECTION_NAME" \
     ",DATABASE_PORT=5432" \
     ",DATABASE_NAME=$DATABASE_NAME" \

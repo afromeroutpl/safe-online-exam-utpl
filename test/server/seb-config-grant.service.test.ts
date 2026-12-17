@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { createInMemoryRepositories, type RepositoryProvider } from "../../src/server/data/repositories.js";
 import { DistributedAdmissionService } from "../../src/server/security/distributed-admission.js";
 import type { VerifiedLtiPrincipal } from "../../src/server/security/verified-lti-principal.js";
@@ -184,6 +185,91 @@ describe("SebConfigGrantService", () => {
     await expect(service.validateGrant(token, "course-1", "classicquiz_101")).resolves.toBe(false);
   });
 
+  it("reuses only an eligible password grant with one prepared binary and an atomic limit", async () => {
+    const provider = { value: createInMemoryRepositories() } as RepositoryProvider;
+    const service = new SebConfigGrantService(provider, new DistributedAdmissionService(provider));
+    const token = await service.mintGrant(
+      requestDouble(),
+      principal(),
+      "course-1",
+      "101",
+      "fingerprint",
+      null,
+      undefined,
+      true
+    );
+    const reuse = { enabled: true, ttlSeconds: 120, maxDownloads: 5 };
+
+    expect(await service.validateGrant(token, "course-1", "classicquiz_101", reuse)).toBe(true);
+    const first = await service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse);
+    expect(first?.preparationToken).toMatch(/^[A-Za-z0-9_-]{22}$/u);
+    expect((await provider.value.transientStates.get(hashGrant(token)))?.reuseStartedAt).toBeTypeOf("string");
+
+    const bytes = Buffer.from("prepared-seb-config");
+    await expect(
+      service.completeGrantPreparation(token, "course-1", "classicquiz_101", first!.preparationToken!, bytes, [
+        "handoff-1"
+      ])
+    ).resolves.toBe(true);
+
+    const started = await provider.value.transientStates.get(hashGrant(token));
+    const downloads = await Promise.all(
+      Array.from({ length: 20 }, () => service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse))
+    );
+    const successfulDownloads = downloads.filter((download) => download?.preparedConfigBytes);
+    expect(successfulDownloads).toHaveLength(4);
+    expect(successfulDownloads.every((download) => download?.preparedConfigBytes?.equals(bytes))).toBe(true);
+    const finished = await provider.value.transientStates.get(hashGrant(token));
+    expect(finished?.reuseStartedAt).toBe(started?.reuseStartedAt);
+    expect(finished?.reuseExpiresAt).toBe(started?.reuseExpiresAt);
+    await expect(service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse)).resolves.toBeNull();
+    expect(createHash("sha256").update(successfulDownloads[0]!.preparedConfigBytes!).digest("hex")).toBe(
+      createHash("sha256").update(bytes).digest("hex")
+    );
+
+    await provider.value.transientStates.update(hashGrant(token), (current) => ({
+      ...current,
+      expiresAt: new Date(Date.now() - 1).toISOString()
+    }));
+    await expect(service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse)).resolves.toBeNull();
+  });
+
+  it("recovers a reusable grant when preparation fails before bytes are stored", async () => {
+    const provider = { value: createInMemoryRepositories() } as RepositoryProvider;
+    const service = new SebConfigGrantService(provider, new DistributedAdmissionService(provider));
+    const token = await service.mintGrant(
+      requestDouble(),
+      principal(),
+      "course-1",
+      "101",
+      "fingerprint",
+      null,
+      undefined,
+      true
+    );
+    const reuse = { enabled: true, ttlSeconds: 120, maxDownloads: 5 };
+    const first = await service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse);
+    await expect(service.failGrantPreparation(token, first!.preparationToken!)).resolves.toBeUndefined();
+    await expect(service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse)).resolves.toMatchObject({
+      preparationToken: expect.any(String)
+    });
+  });
+
+  it("does not start reuse on HEAD and preserves one-time behavior for ineligible grants", async () => {
+    const provider = { value: createInMemoryRepositories() } as RepositoryProvider;
+    const service = new SebConfigGrantService(provider, new DistributedAdmissionService(provider));
+    const token = await service.mintGrant(requestDouble(), principal(), "course-1", "101", "fingerprint");
+    const reuse = { enabled: true, ttlSeconds: 120, maxDownloads: 5 };
+
+    expect(await service.validateGrant(token, "course-1", "classicquiz_101", reuse)).toBe(true);
+    const record = await provider.value.transientStates.get(hashGrant(token));
+    expect(record?.reuseStartedAt).toBeUndefined();
+    await expect(service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse)).resolves.toMatchObject({
+      grant: { contentId: "classicquiz_101" }
+    });
+    await expect(service.acquireGrantForDownload(token, "course-1", "classicquiz_101", reuse)).resolves.toBeNull();
+  });
+
   it("rejects minting for a course outside the validated LTI principal", async () => {
     const service = grantService();
 
@@ -252,6 +338,10 @@ function principal(): VerifiedLtiPrincipal {
 
 function requestDouble(): any {
   return { ip: "192.0.2.10", socket: { remoteAddress: "192.0.2.10" } };
+}
+
+function hashGrant(token: string): string {
+  return createHash("sha256").update(`seb-config-grant:${token}`, "utf8").digest("hex");
 }
 
 function classicSetting(): any {

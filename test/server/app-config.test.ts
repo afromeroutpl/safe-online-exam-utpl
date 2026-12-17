@@ -417,6 +417,31 @@ describe("AppConfig", () => {
     ).toBe("-----BEGIN CERTIFICATE-----\n...");
   });
 
+  it("loads disabled SEB grant reuse defaults and validates its bounds", () => {
+    expect(loadConfigFromEnv({}).seb.configGrantReuse).toEqual({ enabled: false, ttlSeconds: 120, maxDownloads: 5 });
+    expect(
+      loadConfigFromEnv({
+        SEB_CONFIG_GRANT_REUSE_ENABLED: "true",
+        SEB_CONFIG_GRANT_REUSE_TTL_SECONDS: "60",
+        SEB_CONFIG_GRANT_MAX_DOWNLOADS: "7"
+      }).seb.configGrantReuse
+    ).toEqual({ enabled: true, ttlSeconds: 60, maxDownloads: 7 });
+
+    const invalidEnv = {
+      APP_ENV: "dev",
+      SEB_CONFIG_GRANT_REUSE_ENABLED: "invalid",
+      SEB_CONFIG_GRANT_REUSE_TTL_SECONDS: "0",
+      SEB_CONFIG_GRANT_MAX_DOWNLOADS: "21"
+    };
+    expect(validateRuntimeConfig(loadConfigFromEnv(invalidEnv), invalidEnv)).toEqual(
+      expect.arrayContaining([
+        "SEB_CONFIG_GRANT_REUSE_ENABLED must be a boolean in configuration",
+        "SEB_CONFIG_GRANT_REUSE_TTL_SECONDS must be an integer between 1 and 600 in configuration",
+        "SEB_CONFIG_GRANT_MAX_DOWNLOADS must be an integer between 1 and 20 in configuration"
+      ])
+    );
+  });
+
   it("requires school-specific runtime config in production Cloud Run", () => {
     const emptyCloudRunEnv = { APP_ENV: "prod", K_SERVICE: "canvas-seb" };
     expect(validateRuntimeConfig(loadConfigFromEnv(emptyCloudRunEnv), emptyCloudRunEnv)).toEqual(
