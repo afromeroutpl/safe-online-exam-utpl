@@ -1,4 +1,3 @@
-
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { Injectable } from "@nestjs/common";
@@ -38,9 +37,7 @@ export class SebExamSessionService {
       throw new Error("Invalid SEB exam session credential");
     }
 
-    return createHash("sha256")
-      .update(token, "utf8")
-      .digest("hex");
+    return createHash("sha256").update(token, "utf8").digest("hex");
   }
 
   resolveClientIp(request: Request): string {
@@ -63,12 +60,41 @@ export class SebExamSessionService {
     credential: string,
     ipPolicy: SebExamIpPolicy
   ): Promise<SebExamSessionResult> {
-    if (
-      !key.canvasIssuer ||
-      !key.canvasUserId ||
-      !key.courseId ||
-      !key.contentId
-    ) {
+    return this.store.reserve(this.reservation(request, key, credential, ipPolicy), ipPolicy);
+  }
+
+  async validateExisting(
+    request: Request,
+    key: SebExamSessionKey,
+    credential: string,
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
+  ): Promise<SebExamSessionResult> {
+    return this.store.validateExisting(this.reservation(request, key, credential, ipPolicy), ipPolicy, sessionId);
+  }
+
+  async activate(
+    request: Request,
+    key: SebExamSessionKey,
+    credential: string,
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
+  ): Promise<SebExamSessionResult> {
+    return this.store.activate(this.reservation(request, key, credential, ipPolicy), ipPolicy, sessionId);
+  }
+
+  async heartbeat(
+    request: Request,
+    key: SebExamSessionKey,
+    credential: string,
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
+  ): Promise<SebExamSessionResult> {
+    return this.store.heartbeat(this.reservation(request, key, credential, ipPolicy), ipPolicy, sessionId);
+  }
+
+  private reservation(request: Request, key: SebExamSessionKey, credential: string, ipPolicy: SebExamIpPolicy) {
+    if (!key.canvasIssuer || !key.canvasUserId || !key.courseId || !key.contentId) {
       throw new Error("Invalid SEB exam session identity");
     }
 
@@ -76,15 +102,12 @@ export class SebExamSessionService {
       throw new Error("Invalid SEB exam session IP policy");
     }
 
-    return this.store.reserve(
-      {
-        ...key,
-        sessionTokenHash: this.hashCredential(credential),
-        ipAddress: this.resolveClientIp(request),
-        userAgent: request.get("user-agent")?.slice(0, 512)
-      },
-      ipPolicy
-    );
+    return {
+      ...key,
+      sessionTokenHash: this.hashCredential(credential),
+      ipAddress: this.resolveClientIp(request),
+      userAgent: request.get("user-agent")?.slice(0, 512)
+    };
   }
 
   async markDisconnected(timeoutSeconds: number): Promise<number> {

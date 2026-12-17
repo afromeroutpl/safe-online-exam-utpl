@@ -42,6 +42,8 @@ describe("PostgreSQL schema operations", () => {
       "native_application_revisions",
       "operation_locks",
       "schema_migrations",
+      "seb_exam_session_events",
+      "seb_exam_sessions",
       "sessions",
       "transient_states"
     ]);
@@ -62,15 +64,20 @@ describe("PostgreSQL schema operations", () => {
         "native_application_assignments_scope_idx",
         "operation_locks_expires_at_idx",
         "sessions_expires_at_idx",
-        "transient_states_expires_at_idx"
+        "transient_states_expires_at_idx",
+        "seb_exam_sessions_exclusive_idx",
+        "seb_exam_sessions_heartbeat_idx",
+        "seb_exam_sessions_course_content_idx",
+        "seb_exam_session_events_session_idx"
       ])
     );
   });
 
-  it("upgrades a populated schema 6 to schema 8 without changing existing data", async () => {
+  it("upgrades a populated schema 6 to schema 9 without changing existing data", async () => {
     const upgrade = await createPostgresTestDatabase();
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
+    rmSync(join(directory, "009_seb_exam_sessions.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       const repositories = createPostgresRepositories(upgrade.database);
@@ -95,6 +102,7 @@ describe("PostgreSQL schema operations", () => {
     const upgrade = await createPostgresTestDatabase();
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
+    rmSync(join(directory, "009_seb_exam_sessions.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       // Ledger-only fixture: this does not exercise the external Google Docs migration SQL.
@@ -115,6 +123,7 @@ describe("PostgreSQL schema operations", () => {
     const upgrade = await createPostgresTestDatabase();
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
+    rmSync(join(directory, "009_seb_exam_sessions.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       await upgrade.database.query(

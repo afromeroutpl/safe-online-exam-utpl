@@ -1,14 +1,8 @@
-
 import { randomUUID } from "node:crypto";
 import type { PostgresDatabase } from "../postgres-client.js";
 import { queryRows } from "./collection-store.js";
 
-export type SebExamSessionStatus =
-  | "PENDING"
-  | "ACTIVE"
-  | "DISCONNECTED"
-  | "COMPLETED"
-  | "RELEASED";
+export type SebExamSessionStatus = "PENDING" | "ACTIVE" | "DISCONNECTED" | "COMPLETED" | "RELEASED";
 
 export type SebExamIpPolicy = "OFF" | "AUDIT" | "STRICT";
 
@@ -59,53 +53,88 @@ const ACTIVE_STATES = "'PENDING', 'ACTIVE', 'DISCONNECTED'";
 export class PostgresSebExamSessionStore {
   constructor(private readonly database: PostgresDatabase) {}
 
-  async reserve(
+  async reserve(input: SebExamSessionReservation, ipPolicy: SebExamIpPolicy): Promise<SebExamSessionResult> {
+    return this.authorize(input, ipPolicy, "reserve");
+  }
+
+  async validateExisting(
     input: SebExamSessionReservation,
-    ipPolicy: SebExamIpPolicy
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
   ): Promise<SebExamSessionResult> {
+    return this.authorize(input, ipPolicy, "validate", sessionId);
+  }
+
+  async activate(
+    input: SebExamSessionReservation,
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
+  ): Promise<SebExamSessionResult> {
+    return this.authorize(input, ipPolicy, "activate", sessionId);
+  }
+
+  async heartbeat(
+    input: SebExamSessionReservation,
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
+  ): Promise<SebExamSessionResult> {
+    return this.authorize(input, ipPolicy, "heartbeat", sessionId);
+  }
+
+  private async authorize(
+    input: SebExamSessionReservation,
+    ipPolicy: SebExamIpPolicy,
+    operation: "reserve" | "validate" | "activate" | "heartbeat",
+    expectedId?: string
+  ): Promise<SebExamSessionResult> {
+    if (operation !== "reserve" && !expectedId) {
+      return { allowed: false, reason: "SESSION_NOT_FOUND" };
+    }
     return this.database.withTransaction(async (client) => {
-      const sessionId = randomUUID();
+      if (operation === "reserve") {
+        const sessionId = randomUUID();
 
-      const inserted = await queryRows<{ id: string }>(
-        client,
-        `INSERT INTO seb_exam_sessions (
-           id, canvas_issuer, canvas_user_id, course_id, content_id,
-           session_token_hash, initial_ip_address, last_ip_address,
-           user_agent, status
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $7::inet, $8, 'PENDING')
-         ON CONFLICT (
-           canvas_issuer, canvas_user_id, course_id, content_id
-         )
-         WHERE status IN (${ACTIVE_STATES})
-         DO NOTHING
-         RETURNING id`,
-        [
-          sessionId,
-          input.canvasIssuer,
-          input.canvasUserId,
-          input.courseId,
-          input.contentId,
-          input.sessionTokenHash,
-          input.ipAddress,
-          input.userAgent ?? null
-        ]
-      );
-
-      if (inserted.length === 1) {
-        await client.query(
-          `INSERT INTO seb_exam_session_events (
-             exam_session_id, event_type, ip_address, user_agent
+        const inserted = await queryRows<{ id: string }>(
+          client,
+          `INSERT INTO seb_exam_sessions (
+             id, canvas_issuer, canvas_user_id, course_id, content_id,
+             session_token_hash, initial_ip_address, last_ip_address,
+             user_agent, status
            )
-           VALUES ($1, 'SESSION_RESERVED', $2::inet, $3)`,
-          [sessionId, input.ipAddress, input.userAgent ?? null]
+           VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $7::inet, $8, 'PENDING')
+           ON CONFLICT (
+             canvas_issuer, canvas_user_id, course_id, content_id
+           )
+           WHERE status IN (${ACTIVE_STATES})
+           DO NOTHING
+           RETURNING id`,
+          [
+            sessionId,
+            input.canvasIssuer,
+            input.canvasUserId,
+            input.courseId,
+            input.contentId,
+            input.sessionTokenHash,
+            input.ipAddress,
+            input.userAgent ?? null
+          ]
         );
 
-        return {
-          allowed: true,
-          sessionId,
-          resumed: false
-        };
+        if (inserted.length === 1) {
+          await client.query(
+            `INSERT INTO seb_exam_session_events (
+               exam_session_id, event_type, ip_address, user_agent
+             )
+             VALUES ($1, 'SESSION_RESERVED', $2::inet, $3)`,
+            [sessionId, input.ipAddress, input.userAgent ?? null]
+          );
+
+          return {
+            allowed: true,
+            sessionId,
+            resumed: false
+          };
+        }
       }
 
       const existing = await queryRows<
@@ -126,6 +155,7 @@ export class PostgresSebExamSessionStore {
            AND course_id = $3
            AND content_id = $4
            AND status IN (${ACTIVE_STATES})
+           AND ($7::text IS NULL OR id::text = $7)
          FOR UPDATE`,
         [
           input.canvasIssuer,
@@ -133,7 +163,8 @@ export class PostgresSebExamSessionStore {
           input.courseId,
           input.contentId,
           input.sessionTokenHash,
-          input.ipAddress
+          input.ipAddress,
+          expectedId ?? null
         ]
       );
 
@@ -152,12 +183,7 @@ export class PostgresSebExamSessionStore {
              exam_session_id, event_type, ip_address, user_agent, reason
            )
            VALUES ($1, 'DUPLICATE_SESSION_DENIED', $2::inet, $3, $4)`,
-          [
-            current.id,
-            input.ipAddress,
-            input.userAgent ?? null,
-            "Different session credential"
-          ]
+          [current.id, input.ipAddress, input.userAgent ?? null, "Different session credential"]
         );
 
         return {
@@ -172,12 +198,7 @@ export class PostgresSebExamSessionStore {
              exam_session_id, event_type, ip_address, user_agent, reason
            )
            VALUES ($1, 'IP_CHANGE_DENIED', $2::inet, $3, $4)`,
-          [
-            current.id,
-            input.ipAddress,
-            input.userAgent ?? null,
-            "Strict IP policy"
-          ]
+          [current.id, input.ipAddress, input.userAgent ?? null, "Strict IP policy"]
         );
 
         return {
@@ -196,16 +217,34 @@ export class PostgresSebExamSessionStore {
         );
       }
 
+      if (operation === "heartbeat" && current.status === "PENDING") {
+        return { allowed: false, reason: "SESSION_NOT_FOUND" };
+      }
+      const activate = operation === "activate" || operation === "heartbeat";
       await client.query(
         `UPDATE seb_exam_sessions
          SET last_ip_address = $2::inet,
              ip_change_count = ip_change_count +
                CASE WHEN last_ip_address <> $2::inet THEN 1 ELSE 0 END,
-             last_heartbeat_at = now(),
+             last_heartbeat_at = CASE WHEN $3::boolean OR status = 'PENDING' THEN now() ELSE last_heartbeat_at END,
+             status = CASE WHEN $3::boolean THEN 'ACTIVE' ELSE status END,
+             started_at = CASE WHEN $3::boolean THEN COALESCE(started_at, now()) ELSE started_at END,
+             disconnected_at = CASE WHEN $3::boolean THEN NULL ELSE disconnected_at END,
              updated_at = now()
          WHERE id = $1`,
-        [current.id, input.ipAddress]
+        [current.id, input.ipAddress, activate]
       );
+      if (activate && current.status !== "ACTIVE") {
+        await client.query(
+          `INSERT INTO seb_exam_session_events (exam_session_id, event_type, ip_address, user_agent) VALUES ($1, $2, $3::inet, $4)`,
+          [
+            current.id,
+            current.status === "PENDING" ? "SESSION_ACTIVATED" : "SESSION_RECONNECTED",
+            input.ipAddress,
+            input.userAgent ?? null
+          ]
+        );
+      }
 
       return {
         allowed: true,
@@ -215,9 +254,7 @@ export class PostgresSebExamSessionStore {
     });
   }
 
-  async findActive(
-    key: SebExamSessionKey
-  ): Promise<SebExamSessionRecord | null> {
+  async findActive(key: SebExamSessionKey): Promise<SebExamSessionRecord | null> {
     const rows = await queryRows<SebExamSessionRecord>(
       this.database,
       `SELECT *
@@ -227,12 +264,7 @@ export class PostgresSebExamSessionStore {
          AND course_id = $3
          AND content_id = $4
          AND status IN (${ACTIVE_STATES})`,
-      [
-        key.canvasIssuer,
-        key.canvasUserId,
-        key.courseId,
-        key.contentId
-      ]
+      [key.canvasIssuer, key.canvasUserId, key.courseId, key.contentId]
     );
 
     return rows[0] ?? null;
