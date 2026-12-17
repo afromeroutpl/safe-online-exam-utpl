@@ -44,16 +44,19 @@ describe("PostgreSQL migrations", () => {
   });
 
   it("searches both source and built SQL asset locations", () => {
-    expect(migrationDirectoryCandidates("/workspace/app")).toEqual([
+    const candidates = migrationDirectoryCandidates("/workspace/app")
+      .map((candidate) => candidate.replace(/\\/g, "/"));
+
+    expect(candidates).toEqual([
       "/workspace/app/src/server/data/migrations",
       "/workspace/app/dist/server/server/data/migrations"
     ]);
   });
 
   it("declares the current schema including scalable administrator resources", () => {
-    expect(EXPECTED_SCHEMA_VERSION).toBe(8);
+    expect(EXPECTED_SCHEMA_VERSION).toBe(9);
     const migrations = discoverMigrations();
-    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8]);
+    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8, 9]);
     expect(migrations.find((migration) => migration.version === 6)?.sql).toContain("admin_account_settings");
     expect(migrations.find((migration) => migration.version === 6)?.sql).toContain(
       "admin_course_connections_root_term_concluded_name_idx"
@@ -61,7 +64,7 @@ describe("PostgreSQL migrations", () => {
   });
 
   it("reserves version 7 and includes the native application catalog", () => {
-    const migration = discoverMigrations().at(-1);
+    const migration = discoverMigrations().find((migration) => migration.version === 8);
     expect(migration?.name).toBe("native_application_profiles");
     expect(migration?.sql).toContain("CREATE TABLE native_application_profiles");
     expect(migration?.sql).toContain("CREATE TABLE native_application_revisions");
@@ -89,6 +92,18 @@ describe("PostgreSQL migrations", () => {
     expect(client.query.mock.calls.at(-1)?.[0]).toContain("pg_advisory_unlock");
     expect(client.release).toHaveBeenCalledOnce();
   });
+
+  it("includes the exclusive SEB exam sessions migration", () => {
+    const migration = discoverMigrations().find((migration) => migration.version === 9);
+
+    expect(migration?.name).toBe("seb_exam_sessions");
+    expect(migration?.checksum).toBe("e2516dff755b6f29e98d66db8354c9e2f7d6d3f4da38c3eef34ae2d7b562dbe8");
+    expect(migration?.sql).toContain("CREATE TABLE seb_exam_sessions");
+    expect(migration?.sql).toContain("CREATE TABLE seb_exam_session_events");
+    expect(migration?.sql).toContain("CREATE UNIQUE INDEX seb_exam_sessions_exclusive_idx");
+  });
+
+
 });
 
 function temporaryMigrationDirectory(files: Record<string, string>): string {

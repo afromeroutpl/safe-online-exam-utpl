@@ -89,6 +89,12 @@ export interface AppConfigSnapshot {
     };
   };
   seb: {
+    examSession: {
+      enabled: boolean;
+      ipPolicy: "OFF" | "AUDIT" | "STRICT";
+      heartbeatSeconds: number;
+      timeoutSeconds: number;
+    };
     nativeApplicationPilotCourses?: readonly string[];
     defaultQuitPassword?: string;
     requiredDomains: string[];
@@ -256,7 +262,20 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
       }
     },
     seb: {
+      examSession: {
+        enabled: parseSebExamSessionEnabled(env.SEB_SINGLE_EXAM_SESSION_ENABLED),
+        ipPolicy: parseSebExamIpPolicy(env.SEB_EXAM_IP_POLICY),
+        heartbeatSeconds: parseSebExamSessionSeconds(
+          env.SEB_EXAM_SESSION_HEARTBEAT_SECONDS, 30, 10, 120,
+          "SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
+        ),
+        timeoutSeconds: parseSebExamSessionSeconds(
+          env.SEB_EXAM_SESSION_TIMEOUT_SECONDS, 300, 60, 3600,
+          "SEB_EXAM_SESSION_TIMEOUT_SECONDS"
+        )
+      },
       nativeApplicationPilotCourses: nativeApplicationPilotCourses(env.SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS),
+
       defaultQuitPassword: firstPresent(resolveSecretValue("SEB_QUIT_PASSWORD", env), env.DEFAULT_SEB_QUIT_PASSWORD),
       requiredDomains: splitList(firstPresent(env.SEB_REQUIRED_DOMAINS, DEFAULT_SEB_REQUIRED_DOMAINS)),
       configEncryption: {
@@ -273,6 +292,14 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
 export function validateRuntimeConfig(snapshot: AppConfigSnapshot, env: NodeJS.ProcessEnv): string[] {
   const cloudRunRuntime = isCloudRunRuntime(env);
   const errors: string[] = [];
+  if (
+    snapshot.seb.examSession.timeoutSeconds <
+    snapshot.seb.examSession.heartbeatSeconds * 3
+  ) {
+    errors.push(
+      "SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
+    );
+  }
   const schemaCompatibilityProfile = snapshot.database.schemaCompatibilityProfile;
   if (!isDatabaseSchemaCompatibilityProfile(schemaCompatibilityProfile)) {
     errors.push(
@@ -739,4 +766,54 @@ function requirePresent(
     return;
   }
   errors.push(`${canonicalName} is required in ${runtimeLabel}`);
+}
+
+function parseSebExamSessionEnabled(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase() ?? "false";
+
+  if (normalized === "true") {
+    return true;
+  }
+
+  if (normalized === "false") {
+    return false;
+  }
+
+  throw new Error("SEB_SINGLE_EXAM_SESSION_ENABLED must be true or false");
+}
+
+function parseSebExamIpPolicy(value: string | undefined): "OFF" | "AUDIT" | "STRICT" {
+  const normalized = value?.trim().toUpperCase() ?? "STRICT";
+
+  if (normalized === "OFF" || normalized === "AUDIT" || normalized === "STRICT") {
+    return normalized;
+  }
+
+  throw new Error("SEB_EXAM_IP_POLICY must be OFF, AUDIT or STRICT");
+}
+
+function parseSebExamSessionSeconds(
+  value: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+  variableName: string
+): number {
+  if (value === undefined) {
+    return fallback;
+  }
+
+  const normalized = value.trim();
+
+  if (!/^\d+$/u.test(normalized)) {
+    throw new Error(`${variableName} must be an integer`);
+  }
+
+  const parsed = Number(normalized);
+
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new Error(`${variableName} must be between ${minimum} and ${maximum}`);
+  }
+
+  return parsed;
 }

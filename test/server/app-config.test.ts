@@ -629,6 +629,72 @@ describe("AppConfig", () => {
       "SEB config encryption requires a validity-checked X.509 certificate through SEB_CONFIG_ENCRYPTION_CERT_PEM or SEB_CONFIG_ENCRYPTION_CERT_PATH"
     );
   });
+
+  it("uses secure exclusive exam session defaults", () => {
+    const config = loadConfigFromEnv({});
+
+    expect(config.seb.examSession).toEqual({
+      enabled: false,
+      ipPolicy: "STRICT",
+      heartbeatSeconds: 30,
+      timeoutSeconds: 300
+    });
+  });
+
+  it("supports explicit exclusive exam session settings", () => {
+    const config = loadConfigFromEnv({
+      SEB_SINGLE_EXAM_SESSION_ENABLED: "true",
+      SEB_EXAM_IP_POLICY: "AUDIT",
+      SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "20",
+      SEB_EXAM_SESSION_TIMEOUT_SECONDS: "180"
+    });
+
+    expect(config.seb.examSession).toEqual({
+      enabled: true,
+      ipPolicy: "AUDIT",
+      heartbeatSeconds: 20,
+      timeoutSeconds: 180
+    });
+  });
+
+  it("rejects invalid exclusive exam session settings", () => {
+    expect(() => loadConfigFromEnv({
+      SEB_SINGLE_EXAM_SESSION_ENABLED: "invalid"
+    })).toThrow("SEB_SINGLE_EXAM_SESSION_ENABLED");
+
+    expect(() => loadConfigFromEnv({
+      SEB_EXAM_IP_POLICY: "invalid"
+    })).toThrow("SEB_EXAM_IP_POLICY");
+
+    expect(() => loadConfigFromEnv({
+      SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "0"
+    })).toThrow("SEB_EXAM_SESSION_HEARTBEAT_SECONDS");
+
+    expect(() => loadConfigFromEnv({
+      SEB_EXAM_SESSION_TIMEOUT_SECONDS: "invalid"
+    })).toThrow("SEB_EXAM_SESSION_TIMEOUT_SECONDS");
+  });
+
+  it("supports all three exam IP policies", () => {
+    for (const policy of ["OFF", "AUDIT", "STRICT"]) {
+      expect(loadConfigFromEnv({
+        SEB_EXAM_IP_POLICY: policy
+      }).seb.examSession.ipPolicy).toBe(policy);
+    }
+  });
+
+  it("requires a timeout of at least three heartbeat intervals", () => {
+    const env = {
+      SEB_SINGLE_EXAM_SESSION_ENABLED: "true",
+      SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "60",
+      SEB_EXAM_SESSION_TIMEOUT_SECONDS: "120"
+    };
+
+    expect(validateRuntimeConfig(loadConfigFromEnv(env), env)).toContain(
+      "SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
+    );
+  });
+
 });
 
 function productionRuntimeEnv(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {

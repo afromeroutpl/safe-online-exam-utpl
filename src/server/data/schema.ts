@@ -1,3 +1,4 @@
+
 import type { PostgresDatabase } from "./postgres-client.js";
 import {
   GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE,
@@ -5,11 +6,20 @@ import {
   STRICT_DATABASE_SCHEMA_COMPATIBILITY_PROFILE
 } from "./schema-compatibility.js";
 
-export const EXPECTED_SCHEMA_VERSION = 8;
+export const EXPECTED_SCHEMA_VERSION = 9;
+
 const NATIVE_APPLICATION_MIGRATION = {
+  version: 8,
   name: "native_application_profiles",
   checksum: "11bd5b12ec938a58d2463f42cd45cfa8784c861e5905c1d0ffb8ce13f1d2ec23"
 } as const;
+
+const SEB_EXAM_SESSIONS_MIGRATION = {
+  version: 9,
+  name: "seb_exam_sessions",
+  checksum: "e2516dff755b6f29e98d66db8354c9e2f7d6d3f4da38c3eef34ae2d7b562dbe8"
+} as const;
+
 const GOOGLE_DOCS_STAGE2_V7_MIGRATION = {
   version: 7,
   name: "google_docs_stage2",
@@ -29,30 +39,60 @@ export async function assertSchemaReady(
   if (!isDatabaseSchemaCompatibilityProfile(compatibilityProfile)) {
     throw new Error(`Unsupported PostgreSQL schema compatibility profile: ${compatibilityProfile}`);
   }
+
   let appliedMigrations: AppliedMigration[];
+
   try {
     const result = await database.query<AppliedMigration>(
       "SELECT version, name, checksum FROM schema_migrations ORDER BY version"
     );
-    appliedMigrations = result.rows.map((row) => ({ ...row, version: Number(row.version) }));
+    appliedMigrations = result.rows.map((row) => ({
+      ...row,
+      version: Number(row.version)
+    }));
   } catch (error) {
     throw new Error("PostgreSQL schema is unavailable; run the database migrations", { cause: error });
   }
 
   const version = appliedMigrations.at(-1)?.version ?? 0;
+
   if (version !== EXPECTED_SCHEMA_VERSION) {
     throw new Error(`PostgreSQL schema version ${version} does not match required version ${EXPECTED_SCHEMA_VERSION}`);
   }
-  const latest = appliedMigrations.at(-1);
-  if (latest?.name !== NATIVE_APPLICATION_MIGRATION.name || latest.checksum !== NATIVE_APPLICATION_MIGRATION.checksum) {
+
+  const nativeApplication = appliedMigrations.find(
+    ({ version }) => version === NATIVE_APPLICATION_MIGRATION.version
+  );
+
+  if (
+    nativeApplication?.name !== NATIVE_APPLICATION_MIGRATION.name ||
+    nativeApplication.checksum !== NATIVE_APPLICATION_MIGRATION.checksum
+  ) {
     throw new Error("PostgreSQL native application migration does not match the approved checksum and name");
   }
-  const optional = appliedMigrations.find(({ version }) => version === GOOGLE_DOCS_STAGE2_V7_MIGRATION.version);
+
+  const examSessions = appliedMigrations.find(
+    ({ version }) => version === SEB_EXAM_SESSIONS_MIGRATION.version
+  );
+
+  if (
+    examSessions?.name !== SEB_EXAM_SESSIONS_MIGRATION.name ||
+    examSessions.checksum !== SEB_EXAM_SESSIONS_MIGRATION.checksum
+  ) {
+    throw new Error("PostgreSQL SEB exam sessions migration does not match the approved checksum and name");
+  }
+
+  const optional = appliedMigrations.find(
+    ({ version }) => version === GOOGLE_DOCS_STAGE2_V7_MIGRATION.version
+  );
+
   if (
     optional &&
-    (compatibilityProfile !== GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE ||
+    (
+      compatibilityProfile !== GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE ||
       optional.name !== GOOGLE_DOCS_STAGE2_V7_MIGRATION.name ||
-      optional.checksum !== GOOGLE_DOCS_STAGE2_V7_MIGRATION.checksum)
+      optional.checksum !== GOOGLE_DOCS_STAGE2_V7_MIGRATION.checksum
+    )
   ) {
     throw new Error("PostgreSQL schema contains an unauthorized or unrecognized migration 7");
   }

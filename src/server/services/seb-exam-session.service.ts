@@ -1,0 +1,93 @@
+
+import { createHash, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
+import { Injectable } from "@nestjs/common";
+import type { Request } from "express";
+import { PostgresDatabase } from "../data/postgres-client.js";
+import {
+  PostgresSebExamSessionStore,
+  type SebExamSessionKey,
+  type SebExamSessionResult,
+  type SebExamIpPolicy
+} from "../data/postgres/seb-exam-session-store.js";
+
+export interface SebExamSessionCredential {
+  token: string;
+  tokenHash: string;
+}
+
+@Injectable()
+export class SebExamSessionService {
+  private readonly store: PostgresSebExamSessionStore;
+
+  constructor(database: PostgresDatabase) {
+    this.store = new PostgresSebExamSessionStore(database);
+  }
+
+  createCredential(): SebExamSessionCredential {
+    const token = randomBytes(32).toString("base64url");
+
+    return {
+      token,
+      tokenHash: this.hashCredential(token)
+    };
+  }
+
+  hashCredential(token: string): string {
+    if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) {
+      throw new Error("Invalid SEB exam session credential");
+    }
+
+    return createHash("sha256")
+      .update(token, "utf8")
+      .digest("hex");
+  }
+
+  resolveClientIp(request: Request): string {
+    let ip = request.ip?.trim() ?? "";
+
+    if (ip.startsWith("::ffff:") && isIP(ip.slice(7)) === 4) {
+      ip = ip.slice(7);
+    }
+
+    if (isIP(ip) === 0) {
+      throw new Error("Unable to determine SEB exam client IP");
+    }
+
+    return ip;
+  }
+
+  async reserve(
+    request: Request,
+    key: SebExamSessionKey,
+    credential: string,
+    ipPolicy: SebExamIpPolicy
+  ): Promise<SebExamSessionResult> {
+    if (
+      !key.canvasIssuer ||
+      !key.canvasUserId ||
+      !key.courseId ||
+      !key.contentId
+    ) {
+      throw new Error("Invalid SEB exam session identity");
+    }
+
+    if (!["OFF", "AUDIT", "STRICT"].includes(ipPolicy)) {
+      throw new Error("Invalid SEB exam session IP policy");
+    }
+
+    return this.store.reserve(
+      {
+        ...key,
+        sessionTokenHash: this.hashCredential(credential),
+        ipAddress: this.resolveClientIp(request),
+        userAgent: request.get("user-agent")?.slice(0, 512)
+      },
+      ipPolicy
+    );
+  }
+
+  async markDisconnected(timeoutSeconds: number): Promise<number> {
+    return this.store.markDisconnected(timeoutSeconds);
+  }
+}

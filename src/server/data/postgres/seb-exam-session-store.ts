@@ -1,0 +1,273 @@
+
+import { randomUUID } from "node:crypto";
+import type { PostgresDatabase } from "../postgres-client.js";
+import { queryRows } from "./collection-store.js";
+
+export type SebExamSessionStatus =
+  | "PENDING"
+  | "ACTIVE"
+  | "DISCONNECTED"
+  | "COMPLETED"
+  | "RELEASED";
+
+export type SebExamIpPolicy = "OFF" | "AUDIT" | "STRICT";
+
+export interface SebExamSessionKey {
+  canvasIssuer: string;
+  canvasUserId: string;
+  courseId: string;
+  contentId: string;
+}
+
+export interface SebExamSessionReservation extends SebExamSessionKey {
+  sessionTokenHash: string;
+  ipAddress: string;
+  userAgent?: string;
+}
+
+export interface SebExamSessionRecord {
+  id: string;
+  canvas_issuer: string;
+  canvas_user_id: string;
+  course_id: string;
+  content_id: string;
+  session_token_hash: string;
+  initial_ip_address: string;
+  last_ip_address: string;
+  ip_change_count: number;
+  status: SebExamSessionStatus;
+  created_at: Date;
+  started_at: Date | null;
+  last_heartbeat_at: Date;
+  disconnected_at: Date | null;
+  ended_at: Date | null;
+}
+
+export type SebExamSessionResult =
+  | {
+      allowed: true;
+      sessionId: string;
+      resumed: boolean;
+    }
+  | {
+      allowed: false;
+      reason: "DUPLICATE_SESSION" | "IP_CHANGE" | "SESSION_NOT_FOUND";
+    };
+
+const ACTIVE_STATES = "'PENDING', 'ACTIVE', 'DISCONNECTED'";
+
+export class PostgresSebExamSessionStore {
+  constructor(private readonly database: PostgresDatabase) {}
+
+  async reserve(
+    input: SebExamSessionReservation,
+    ipPolicy: SebExamIpPolicy
+  ): Promise<SebExamSessionResult> {
+    return this.database.withTransaction(async (client) => {
+      const sessionId = randomUUID();
+
+      const inserted = await queryRows<{ id: string }>(
+        client,
+        `INSERT INTO seb_exam_sessions (
+           id, canvas_issuer, canvas_user_id, course_id, content_id,
+           session_token_hash, initial_ip_address, last_ip_address,
+           user_agent, status
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $7::inet, $8, 'PENDING')
+         ON CONFLICT (
+           canvas_issuer, canvas_user_id, course_id, content_id
+         )
+         WHERE status IN (${ACTIVE_STATES})
+         DO NOTHING
+         RETURNING id`,
+        [
+          sessionId,
+          input.canvasIssuer,
+          input.canvasUserId,
+          input.courseId,
+          input.contentId,
+          input.sessionTokenHash,
+          input.ipAddress,
+          input.userAgent ?? null
+        ]
+      );
+
+      if (inserted.length === 1) {
+        await client.query(
+          `INSERT INTO seb_exam_session_events (
+             exam_session_id, event_type, ip_address, user_agent
+           )
+           VALUES ($1, 'SESSION_RESERVED', $2::inet, $3)`,
+          [sessionId, input.ipAddress, input.userAgent ?? null]
+        );
+
+        return {
+          allowed: true,
+          sessionId,
+          resumed: false
+        };
+      }
+
+      const existing = await queryRows<
+        SebExamSessionRecord & {
+          same_token: boolean;
+          same_initial_ip: boolean;
+          same_last_ip: boolean;
+        }
+      >(
+        client,
+        `SELECT *,
+           session_token_hash = $5 AS same_token,
+           initial_ip_address = $6::inet AS same_initial_ip,
+           last_ip_address = $6::inet AS same_last_ip
+         FROM seb_exam_sessions
+         WHERE canvas_issuer = $1
+           AND canvas_user_id = $2
+           AND course_id = $3
+           AND content_id = $4
+           AND status IN (${ACTIVE_STATES})
+         FOR UPDATE`,
+        [
+          input.canvasIssuer,
+          input.canvasUserId,
+          input.courseId,
+          input.contentId,
+          input.sessionTokenHash,
+          input.ipAddress
+        ]
+      );
+
+      const current = existing[0];
+
+      if (!current) {
+        return {
+          allowed: false,
+          reason: "SESSION_NOT_FOUND"
+        };
+      }
+
+      if (!current.same_token) {
+        await client.query(
+          `INSERT INTO seb_exam_session_events (
+             exam_session_id, event_type, ip_address, user_agent, reason
+           )
+           VALUES ($1, 'DUPLICATE_SESSION_DENIED', $2::inet, $3, $4)`,
+          [
+            current.id,
+            input.ipAddress,
+            input.userAgent ?? null,
+            "Different session credential"
+          ]
+        );
+
+        return {
+          allowed: false,
+          reason: "DUPLICATE_SESSION"
+        };
+      }
+
+      if (ipPolicy === "STRICT" && !current.same_initial_ip) {
+        await client.query(
+          `INSERT INTO seb_exam_session_events (
+             exam_session_id, event_type, ip_address, user_agent, reason
+           )
+           VALUES ($1, 'IP_CHANGE_DENIED', $2::inet, $3, $4)`,
+          [
+            current.id,
+            input.ipAddress,
+            input.userAgent ?? null,
+            "Strict IP policy"
+          ]
+        );
+
+        return {
+          allowed: false,
+          reason: "IP_CHANGE"
+        };
+      }
+
+      if (ipPolicy === "AUDIT" && !current.same_last_ip) {
+        await client.query(
+          `INSERT INTO seb_exam_session_events (
+             exam_session_id, event_type, ip_address, user_agent
+           )
+           VALUES ($1, 'IP_CHANGE_DETECTED', $2::inet, $3)`,
+          [current.id, input.ipAddress, input.userAgent ?? null]
+        );
+      }
+
+      await client.query(
+        `UPDATE seb_exam_sessions
+         SET last_ip_address = $2::inet,
+             ip_change_count = ip_change_count +
+               CASE WHEN last_ip_address <> $2::inet THEN 1 ELSE 0 END,
+             last_heartbeat_at = now(),
+             updated_at = now()
+         WHERE id = $1`,
+        [current.id, input.ipAddress]
+      );
+
+      return {
+        allowed: true,
+        sessionId: current.id,
+        resumed: true
+      };
+    });
+  }
+
+  async findActive(
+    key: SebExamSessionKey
+  ): Promise<SebExamSessionRecord | null> {
+    const rows = await queryRows<SebExamSessionRecord>(
+      this.database,
+      `SELECT *
+       FROM seb_exam_sessions
+       WHERE canvas_issuer = $1
+         AND canvas_user_id = $2
+         AND course_id = $3
+         AND content_id = $4
+         AND status IN (${ACTIVE_STATES})`,
+      [
+        key.canvasIssuer,
+        key.canvasUserId,
+        key.courseId,
+        key.contentId
+      ]
+    );
+
+    return rows[0] ?? null;
+  }
+
+  async markDisconnected(timeoutSeconds: number): Promise<number> {
+    if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds <= 0) {
+      throw new Error("Invalid exam session timeout");
+    }
+
+    return this.database.withTransaction(async (client) => {
+      const rows = await queryRows<{ id: string }>(
+        client,
+        `UPDATE seb_exam_sessions
+         SET status = 'DISCONNECTED',
+             disconnected_at = now(),
+             updated_at = now()
+         WHERE status = 'ACTIVE'
+           AND last_heartbeat_at <=
+             now() - ($1::integer * interval '1 second')
+         RETURNING id`,
+        [timeoutSeconds]
+      );
+
+      for (const row of rows) {
+        await client.query(
+          `INSERT INTO seb_exam_session_events (
+             exam_session_id, event_type
+           )
+           VALUES ($1, 'SESSION_DISCONNECTED')`,
+          [row.id]
+        );
+      }
+
+      return rows.length;
+    });
+  }
+}

@@ -27,6 +27,7 @@ import { SebConfigurationService } from "./services/seb-configuration.service.js
 import { SebDetector } from "./services/seb-detector.service.js";
 import { SebConfigGrantService } from "./services/seb-config-grant.service.js";
 import { SebSessionHandoffService } from "./services/seb-session-handoff.service.js";
+import { SebExamSessionService } from "./services/seb-exam-session.service.js";
 import { DistributedAdmissionService } from "./security/distributed-admission.js";
 
 @Module({
@@ -58,6 +59,7 @@ import { DistributedAdmissionService } from "./security/distributed-admission.js
     SebAccessProofService,
     SebConfigGrantService,
     SebSessionHandoffService,
+    SebExamSessionService,
     SebConfigKeyService,
     SebConfigurationService,
     SebDetector,
