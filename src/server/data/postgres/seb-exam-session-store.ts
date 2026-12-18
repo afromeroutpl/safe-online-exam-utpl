@@ -4,7 +4,7 @@ import { queryRows } from "./collection-store.js";
 
 export type SebExamSessionStatus = "PENDING" | "ACTIVE" | "DISCONNECTED" | "COMPLETED" | "RELEASED";
 
-export type SebExamIpPolicy = "OFF" | "AUDIT" | "STRICT";
+export type SebExamIpPolicy = "OFF" | "AUDIT" | "STRICT" | "SUBNET";
 
 export interface SebExamSessionKey {
   canvasIssuer: string;
@@ -51,7 +51,22 @@ export type SebExamSessionResult =
 const ACTIVE_STATES = "'PENDING', 'ACTIVE', 'DISCONNECTED'";
 
 export class PostgresSebExamSessionStore {
-  constructor(private readonly database: PostgresDatabase) {}
+  constructor(
+    private readonly database: PostgresDatabase,
+    private readonly ipV4PrefixLength = 24,
+    private readonly ipV6PrefixLength = 64
+  ) {
+    if (
+      !Number.isInteger(ipV4PrefixLength) ||
+      ipV4PrefixLength < 1 ||
+      ipV4PrefixLength > 32 ||
+      !Number.isInteger(ipV6PrefixLength) ||
+      ipV6PrefixLength < 1 ||
+      ipV6PrefixLength > 128
+    ) {
+      throw new Error("Invalid SEB exam IP prefix length");
+    }
+  }
 
   async reserve(input: SebExamSessionReservation, ipPolicy: SebExamIpPolicy): Promise<SebExamSessionResult> {
     return this.authorize(input, ipPolicy, "reserve");
@@ -142,13 +157,22 @@ export class PostgresSebExamSessionStore {
           same_token: boolean;
           same_initial_ip: boolean;
           same_last_ip: boolean;
+          same_initial_subnet: boolean;
         }
       >(
         client,
         `SELECT *,
            session_token_hash = $5 AS same_token,
            initial_ip_address = $6::inet AS same_initial_ip,
-           last_ip_address = $6::inet AS same_last_ip
+           last_ip_address = $6::inet AS same_last_ip,
+           CASE
+             WHEN family(initial_ip_address) <> family($6::inet) THEN false
+             ELSE
+               network(set_masklen(initial_ip_address,
+                 CASE family(initial_ip_address) WHEN 4 THEN $8::integer ELSE $9::integer END)) =
+               network(set_masklen($6::inet,
+                 CASE family($6::inet) WHEN 4 THEN $8::integer ELSE $9::integer END))
+           END AS same_initial_subnet
          FROM seb_exam_sessions
          WHERE canvas_issuer = $1
            AND canvas_user_id = $2
@@ -164,7 +188,9 @@ export class PostgresSebExamSessionStore {
           input.contentId,
           input.sessionTokenHash,
           input.ipAddress,
-          expectedId ?? null
+          expectedId ?? null,
+          this.ipV4PrefixLength,
+          this.ipV6PrefixLength
         ]
       );
 
@@ -192,13 +218,22 @@ export class PostgresSebExamSessionStore {
         };
       }
 
-      if (ipPolicy === "STRICT" && !current.same_initial_ip) {
+      if (
+        (ipPolicy === "STRICT" && !current.same_initial_ip) ||
+        (ipPolicy === "SUBNET" && !current.same_initial_subnet)
+      ) {
         await client.query(
           `INSERT INTO seb_exam_session_events (
              exam_session_id, event_type, ip_address, user_agent, reason
            )
-           VALUES ($1, 'IP_CHANGE_DENIED', $2::inet, $3, $4)`,
-          [current.id, input.ipAddress, input.userAgent ?? null, "Strict IP policy"]
+           VALUES ($1, $5, $2::inet, $3, $4)`,
+          [
+            current.id,
+            input.ipAddress,
+            input.userAgent ?? null,
+            ipPolicy === "SUBNET" ? "Outside authorized initial subnet" : "Strict IP policy",
+            ipPolicy === "SUBNET" ? "IP_SUBNET_CHANGE_DENIED" : "IP_CHANGE_DENIED"
+          ]
         );
 
         return {
@@ -207,13 +242,18 @@ export class PostgresSebExamSessionStore {
         };
       }
 
-      if (ipPolicy === "AUDIT" && !current.same_last_ip) {
+      if ((ipPolicy === "AUDIT" || ipPolicy === "SUBNET") && !current.same_last_ip) {
         await client.query(
           `INSERT INTO seb_exam_session_events (
              exam_session_id, event_type, ip_address, user_agent
            )
-           VALUES ($1, 'IP_CHANGE_DETECTED', $2::inet, $3)`,
-          [current.id, input.ipAddress, input.userAgent ?? null]
+           VALUES ($1, $4, $2::inet, $3)`,
+          [
+            current.id,
+            input.ipAddress,
+            input.userAgent ?? null,
+            ipPolicy === "SUBNET" ? "IP_SUBNET_CHANGE_ALLOWED" : "IP_CHANGE_DETECTED"
+          ]
         );
       }
 

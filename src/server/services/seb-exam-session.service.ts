@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { Injectable } from "@nestjs/common";
 import type { Request } from "express";
+import { AppConfig } from "../config/app-config.js";
 import { PostgresDatabase } from "../data/postgres-client.js";
 import {
   PostgresSebExamSessionStore,
@@ -19,8 +20,9 @@ export interface SebExamSessionCredential {
 export class SebExamSessionService {
   private readonly store: PostgresSebExamSessionStore;
 
-  constructor(database: PostgresDatabase) {
-    this.store = new PostgresSebExamSessionStore(database);
+  constructor(database: PostgresDatabase, config: AppConfig) {
+    const { ipV4PrefixLength, ipV6PrefixLength } = config.value.seb.examSession;
+    this.store = new PostgresSebExamSessionStore(database, ipV4PrefixLength, ipV6PrefixLength);
   }
 
   createCredential(): SebExamSessionCredential {
@@ -87,7 +89,7 @@ export class SebExamSessionService {
       !key.canvasUserId ||
       !key.courseId ||
       !key.contentId ||
-      !["OFF", "AUDIT", "STRICT"].includes(ipPolicy)
+      !["OFF", "AUDIT", "STRICT", "SUBNET"].includes(ipPolicy)
     )
       throw new Error("Invalid exclusive session binding");
     return this.store.validateExisting(
@@ -116,7 +118,7 @@ export class SebExamSessionService {
       !key.canvasUserId ||
       !key.courseId ||
       !key.contentId ||
-      !["OFF", "AUDIT", "STRICT"].includes(ipPolicy)
+      !["OFF", "AUDIT", "STRICT", "SUBNET"].includes(ipPolicy)
     )
       throw new Error("Invalid exclusive session binding");
     return this.store.activate(
@@ -156,7 +158,7 @@ export class SebExamSessionService {
       throw new Error("Invalid SEB exam session identity");
     }
 
-    if (!["OFF", "AUDIT", "STRICT"].includes(ipPolicy)) {
+    if (!["OFF", "AUDIT", "STRICT", "SUBNET"].includes(ipPolicy)) {
       throw new Error("Invalid SEB exam session IP policy");
     }
 

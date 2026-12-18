@@ -96,6 +96,70 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
     expect(await events(id)).toContain("IP_CHANGE_DETECTED");
     expect(await store.validateExisting(changed, "STRICT", id)).toEqual({ allowed: false, reason: "IP_CHANGE" });
   });
+  it("allows same-subnet changes only with the original credential and audits them once", async () => {
+    const value = input();
+    const id = await reserve(value);
+    const changed = { ...value, ipAddress: "192.0.2.45" };
+    expect(await store.reserve(changed, "SUBNET")).toMatchObject({ allowed: true, sessionId: id });
+    expect(await store.validateExisting(changed, "SUBNET", id)).toMatchObject({ allowed: true });
+    expect(await store.activate(changed, "SUBNET", id)).toMatchObject({ allowed: true });
+    expect(await store.reserve({ ...changed, sessionTokenHash: "b".repeat(64) }, "SUBNET")).toEqual({
+      allowed: false,
+      reason: "DUPLICATE_SESSION"
+    });
+    expect(await store.findActive(value)).toMatchObject({ ip_change_count: 1, status: "ACTIVE" });
+    expect(await events(id)).toEqual([
+      "SESSION_RESERVED",
+      "IP_SUBNET_CHANGE_ALLOWED",
+      "SESSION_ACTIVATED",
+      "DUPLICATE_SESSION_DENIED"
+    ]);
+  });
+  it("denies outside-subnet changes against the initial IP even after an audit-mode change", async () => {
+    const value = input();
+    const id = await reserve(value);
+    const changed = { ...value, ipAddress: "192.0.3.45" };
+    expect(await store.validateExisting(changed, "AUDIT", id)).toMatchObject({ allowed: true });
+    expect(await store.validateExisting(changed, "SUBNET", id)).toEqual({ allowed: false, reason: "IP_CHANGE" });
+    expect(await store.activate({ ...value, ipAddress: "2001:db8::1" }, "SUBNET", id)).toEqual({
+      allowed: false,
+      reason: "IP_CHANGE"
+    });
+    expect(await store.findActive(value)).toMatchObject({ ip_change_count: 1, status: "PENDING" });
+    expect((await events(id)).filter((event) => event === "IP_SUBNET_CHANGE_DENIED")).toHaveLength(2);
+  });
+  it("supports IPv6 /64 and rejects another IPv6 subnet", async () => {
+    const value = { ...input(), ipAddress: "2001:db8:1:2::1" };
+    const id = await reserve(value);
+    expect(await store.validateExisting({ ...value, ipAddress: "2001:db8:1:2::abcd" }, "SUBNET", id)).toMatchObject({
+      allowed: true
+    });
+    expect(await store.validateExisting({ ...value, ipAddress: "2001:db8:1:3::1" }, "SUBNET", id)).toEqual({
+      allowed: false,
+      reason: "IP_CHANGE"
+    });
+  });
+  it("honors configured IPv4 and IPv6 prefix lengths", async () => {
+    const custom = new PostgresSebExamSessionStore(db.database, 28, 80);
+    const v4 = input();
+    const id4 = await reserve(v4);
+    expect(await custom.validateExisting({ ...v4, ipAddress: "192.0.2.15" }, "SUBNET", id4)).toMatchObject({
+      allowed: true
+    });
+    expect(await custom.validateExisting({ ...v4, ipAddress: "192.0.2.16" }, "SUBNET", id4)).toEqual({
+      allowed: false,
+      reason: "IP_CHANGE"
+    });
+    const v6 = { ...input(), ipAddress: "2001:db8:1:2:3::1" };
+    const id6 = await reserve(v6);
+    expect(await custom.validateExisting({ ...v6, ipAddress: "2001:db8:1:2:3::2" }, "SUBNET", id6)).toMatchObject({
+      allowed: true
+    });
+    expect(await custom.validateExisting({ ...v6, ipAddress: "2001:db8:1:2:4::1" }, "SUBNET", id6)).toEqual({
+      allowed: false,
+      reason: "IP_CHANGE"
+    });
+  });
   it("activates, refreshes heartbeat, disconnects and reconnects without releasing exclusivity", async () => {
     const value = input();
     const id = await reserve(value);

@@ -91,7 +91,9 @@ export interface AppConfigSnapshot {
   seb: {
     examSession: {
       enabled: boolean;
-      ipPolicy: "OFF" | "AUDIT" | "STRICT";
+      ipPolicy: "OFF" | "AUDIT" | "STRICT" | "SUBNET";
+      ipV4PrefixLength: number;
+      ipV6PrefixLength: number;
       heartbeatSeconds: number;
       timeoutSeconds: number;
     };
@@ -270,12 +272,32 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
       examSession: {
         enabled: parseSebExamSessionEnabled(env.SEB_SINGLE_EXAM_SESSION_ENABLED),
         ipPolicy: parseSebExamIpPolicy(env.SEB_EXAM_IP_POLICY),
+        ipV4PrefixLength: parseSebExamSessionSeconds(
+          env.SEB_EXAM_IP_V4_PREFIX_LENGTH,
+          24,
+          1,
+          32,
+          "SEB_EXAM_IP_V4_PREFIX_LENGTH"
+        ),
+        ipV6PrefixLength: parseSebExamSessionSeconds(
+          env.SEB_EXAM_IP_V6_PREFIX_LENGTH,
+          64,
+          1,
+          128,
+          "SEB_EXAM_IP_V6_PREFIX_LENGTH"
+        ),
         heartbeatSeconds: parseSebExamSessionSeconds(
-          env.SEB_EXAM_SESSION_HEARTBEAT_SECONDS, 30, 10, 120,
+          env.SEB_EXAM_SESSION_HEARTBEAT_SECONDS,
+          30,
+          10,
+          120,
           "SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
         ),
         timeoutSeconds: parseSebExamSessionSeconds(
-          env.SEB_EXAM_SESSION_TIMEOUT_SECONDS, 300, 60, 3600,
+          env.SEB_EXAM_SESSION_TIMEOUT_SECONDS,
+          300,
+          60,
+          3600,
           "SEB_EXAM_SESSION_TIMEOUT_SECONDS"
         )
       },
@@ -302,13 +324,8 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
 export function validateRuntimeConfig(snapshot: AppConfigSnapshot, env: NodeJS.ProcessEnv): string[] {
   const cloudRunRuntime = isCloudRunRuntime(env);
   const errors: string[] = [];
-  if (
-    snapshot.seb.examSession.timeoutSeconds <
-    snapshot.seb.examSession.heartbeatSeconds * 3
-  ) {
-    errors.push(
-      "SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
-    );
+  if (snapshot.seb.examSession.timeoutSeconds < snapshot.seb.examSession.heartbeatSeconds * 3) {
+    errors.push("SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS");
   }
   const schemaCompatibilityProfile = snapshot.database.schemaCompatibilityProfile;
   if (env.SEB_CONFIG_GRANT_REUSE_ENABLED !== undefined && !isBooleanSetting(env.SEB_CONFIG_GRANT_REUSE_ENABLED)) {
@@ -807,14 +824,14 @@ function parseSebExamSessionEnabled(value: string | undefined): boolean {
   throw new Error("SEB_SINGLE_EXAM_SESSION_ENABLED must be true or false");
 }
 
-function parseSebExamIpPolicy(value: string | undefined): "OFF" | "AUDIT" | "STRICT" {
+function parseSebExamIpPolicy(value: string | undefined): "OFF" | "AUDIT" | "STRICT" | "SUBNET" {
   const normalized = value?.trim().toUpperCase() ?? "STRICT";
 
-  if (normalized === "OFF" || normalized === "AUDIT" || normalized === "STRICT") {
+  if (normalized === "OFF" || normalized === "AUDIT" || normalized === "STRICT" || normalized === "SUBNET") {
     return normalized;
   }
 
-  throw new Error("SEB_EXAM_IP_POLICY must be OFF, AUDIT or STRICT");
+  throw new Error("SEB_EXAM_IP_POLICY must be OFF, AUDIT, STRICT or SUBNET");
 }
 
 function parseSebExamSessionSeconds(

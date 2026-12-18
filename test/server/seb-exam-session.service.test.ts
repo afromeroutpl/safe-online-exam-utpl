@@ -1,13 +1,11 @@
-
 import { describe, expect, it } from "vitest";
+import { type AppConfig, loadConfigFromEnv } from "../../src/server/config/app-config.js";
 import type { Request } from "express";
 import type { PostgresDatabase } from "../../src/server/data/postgres-client.js";
 import { SebExamSessionService } from "../../src/server/services/seb-exam-session.service.js";
 
 describe("SEB exclusive exam session service", () => {
-  const service = new SebExamSessionService(
-    {} as PostgresDatabase
-  );
+  const service = new SebExamSessionService({} as PostgresDatabase, { value: loadConfigFromEnv({}) } as AppConfig);
 
   it("generates cryptographically random credentials", () => {
     const first = service.createCredential();
@@ -22,9 +20,7 @@ describe("SEB exclusive exam session service", () => {
   it("produces a stable SHA-256 credential hash", () => {
     const credential = service.createCredential();
 
-    expect(
-      service.hashCredential(credential.token)
-    ).toBe(credential.tokenHash);
+    expect(service.hashCredential(credential.token)).toBe(credential.tokenHash);
   });
 
   it("rejects invalid credentials", () => {
@@ -57,13 +53,9 @@ describe("SEB exclusive exam session service", () => {
   });
 
   it("rejects missing or invalid IP addresses", () => {
-    expect(() =>
-      service.resolveClientIp({} as Request)
-    ).toThrow();
+    expect(() => service.resolveClientIp({} as Request)).toThrow();
 
-    expect(() =>
-      service.resolveClientIp({ ip: "invalid" } as Request)
-    ).toThrow();
+    expect(() => service.resolveClientIp({ ip: "invalid" } as Request)).toThrow();
   });
 
   it("does not read untrusted forwarded headers directly", () => {

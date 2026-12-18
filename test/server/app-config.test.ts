@@ -661,6 +661,8 @@ describe("AppConfig", () => {
     expect(config.seb.examSession).toEqual({
       enabled: false,
       ipPolicy: "STRICT",
+      ipV4PrefixLength: 24,
+      ipV6PrefixLength: 64,
       heartbeatSeconds: 30,
       timeoutSeconds: 300
     });
@@ -677,35 +679,65 @@ describe("AppConfig", () => {
     expect(config.seb.examSession).toEqual({
       enabled: true,
       ipPolicy: "AUDIT",
+      ipV4PrefixLength: 24,
+      ipV6PrefixLength: 64,
       heartbeatSeconds: 20,
       timeoutSeconds: 180
     });
   });
 
   it("rejects invalid exclusive exam session settings", () => {
-    expect(() => loadConfigFromEnv({
-      SEB_SINGLE_EXAM_SESSION_ENABLED: "invalid"
-    })).toThrow("SEB_SINGLE_EXAM_SESSION_ENABLED");
+    expect(() =>
+      loadConfigFromEnv({
+        SEB_SINGLE_EXAM_SESSION_ENABLED: "invalid"
+      })
+    ).toThrow("SEB_SINGLE_EXAM_SESSION_ENABLED");
 
-    expect(() => loadConfigFromEnv({
-      SEB_EXAM_IP_POLICY: "invalid"
-    })).toThrow("SEB_EXAM_IP_POLICY");
+    expect(() =>
+      loadConfigFromEnv({
+        SEB_EXAM_IP_POLICY: "invalid"
+      })
+    ).toThrow("SEB_EXAM_IP_POLICY");
 
-    expect(() => loadConfigFromEnv({
-      SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "0"
-    })).toThrow("SEB_EXAM_SESSION_HEARTBEAT_SECONDS");
+    expect(() =>
+      loadConfigFromEnv({
+        SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "0"
+      })
+    ).toThrow("SEB_EXAM_SESSION_HEARTBEAT_SECONDS");
 
-    expect(() => loadConfigFromEnv({
-      SEB_EXAM_SESSION_TIMEOUT_SECONDS: "invalid"
-    })).toThrow("SEB_EXAM_SESSION_TIMEOUT_SECONDS");
+    expect(() =>
+      loadConfigFromEnv({
+        SEB_EXAM_SESSION_TIMEOUT_SECONDS: "invalid"
+      })
+    ).toThrow("SEB_EXAM_SESSION_TIMEOUT_SECONDS");
   });
 
-  it("supports all three exam IP policies", () => {
-    for (const policy of ["OFF", "AUDIT", "STRICT"]) {
-      expect(loadConfigFromEnv({
-        SEB_EXAM_IP_POLICY: policy
-      }).seb.examSession.ipPolicy).toBe(policy);
+  it("supports all four exam IP policies", () => {
+    for (const policy of ["OFF", "AUDIT", "STRICT", "SUBNET"]) {
+      expect(
+        loadConfigFromEnv({
+          SEB_EXAM_IP_POLICY: policy
+        }).seb.examSession.ipPolicy
+      ).toBe(policy);
     }
+  });
+
+  it("supports configurable subnet prefixes", () => {
+    expect(
+      loadConfigFromEnv({
+        SEB_EXAM_IP_POLICY: "SUBNET",
+        SEB_EXAM_IP_V4_PREFIX_LENGTH: "28",
+        SEB_EXAM_IP_V6_PREFIX_LENGTH: "80"
+      }).seb.examSession
+    ).toMatchObject({ ipPolicy: "SUBNET", ipV4PrefixLength: 28, ipV6PrefixLength: 80 });
+  });
+  it.each([
+    ["SEB_EXAM_IP_V4_PREFIX_LENGTH", "0"],
+    ["SEB_EXAM_IP_V4_PREFIX_LENGTH", "33"],
+    ["SEB_EXAM_IP_V6_PREFIX_LENGTH", "129"],
+    ["SEB_EXAM_IP_V6_PREFIX_LENGTH", "64.5"]
+  ])("rejects invalid prefix %s=%s", (name, value) => {
+    expect(() => loadConfigFromEnv({ [name]: value })).toThrow(name);
   });
 
   it("requires a timeout of at least three heartbeat intervals", () => {
@@ -719,7 +751,6 @@ describe("AppConfig", () => {
       "SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
     );
   });
-
 });
 
 function productionRuntimeEnv(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
