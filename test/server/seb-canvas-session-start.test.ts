@@ -24,7 +24,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function fixture() {
+const binding = {
+  issuer: "https://canvas.example.edu",
+  sessionId: "11111111-1111-4111-8111-111111111111",
+  credentialHash: "c".repeat(64)
+};
+
+async function fixture(withBinding = false) {
+  const examSessions = {
+    validateGrantBinding: vi.fn().mockResolvedValue({ allowed: true, sessionId: binding.sessionId, resumed: true }),
+    activateGrantBinding: vi.fn().mockResolvedValue({ allowed: true, sessionId: binding.sessionId, resumed: true })
+  };
   const repositories = createInMemoryRepositories();
   const keys = new SebConfigKeyService();
   const handoff = new SebSessionHandoffService({ value: repositories } as RepositoryProvider, keys);
@@ -34,7 +44,8 @@ async function fixture() {
     contentId: content,
     settingsFingerprint: "settings",
     configKey: key,
-    returnTo
+    returnTo,
+    ...(withBinding ? { exclusiveSession: binding } : {})
   });
   const canvas = {
     getLearnerAssessmentAvailability: vi.fn().mockImplementation(async () => ({
@@ -56,7 +67,9 @@ async function fixture() {
     {} as any,
     { consumeRequestIp: async () => true } as any,
     canvas as any,
-    handoff
+    handoff,
+    undefined,
+    examSessions as any
   );
   const coordinator = (controller as any).contentCoordinator;
   vi.spyOn(coordinator, "resolveCurrentConfiguredTarget").mockResolvedValue({
@@ -77,7 +90,7 @@ async function fixture() {
   const hash = keys.hashForUrl(url, key);
   const start = (r = response(), req = request, proof = hash) =>
     controller.startCanvasSession(req as any, r as any, "1", content, token, { configKeyHash: proof }).then(() => r);
-  return { handoff, keys, canvas, controller, coordinator, request, response, hash, start };
+  return { handoff, keys, canvas, controller, coordinator, request, response, hash, start, examSessions };
 }
 
 describe("deferred Canvas login", () => {
@@ -168,6 +181,74 @@ describe("localized session rejection", () => {
     const replay = await f.start();
     expect(replay.status).toHaveBeenCalledWith(403);
     expect(replay.json).toHaveBeenCalledWith({ success: false, message });
+    expect(f.canvas.getSessionToken).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("exclusive Canvas session handoff", () => {
+  beforeEach(() => {
+    vi.stubEnv("SEB_SINGLE_EXAM_SESSION_ENABLED", "true");
+    vi.stubEnv("SEB_EXAM_IP_POLICY", "STRICT");
+  });
+
+  it("validates and activates the bound reservation before requesting a Canvas login", async () => {
+    const f = await fixture(true);
+    const expectedKey = { canvasIssuer: binding.issuer, canvasUserId: "student-1", courseId: "1", contentId: content };
+    expect((await f.start()).json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    for (const operation of [f.examSessions.validateGrantBinding, f.examSessions.activateGrantBinding]) {
+      expect(operation).toHaveBeenCalledExactlyOnceWith(
+        f.request,
+        expectedKey,
+        binding.credentialHash,
+        "STRICT",
+        binding.sessionId
+      );
+    }
+    expect(f.examSessions.validateGrantBinding.mock.invocationCallOrder[0]).toBeLessThan(
+      f.examSessions.activateGrantBinding.mock.invocationCallOrder[0]
+    );
+    expect(f.examSessions.activateGrantBinding.mock.invocationCallOrder[0]).toBeLessThan(
+      f.canvas.getSessionToken.mock.invocationCallOrder[0]
+    );
+    expect((await f.start()).status).toHaveBeenCalledWith(403);
+    expect(f.canvas.getSessionToken).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["IP_CHANGE", "SESSION_NOT_FOUND", "DUPLICATE_SESSION"])(
+    "rejects %s without consuming the handoff",
+    async (reason) => {
+      const f = await fixture(true);
+      f.examSessions.validateGrantBinding.mockResolvedValueOnce({ allowed: false, reason });
+      expect((await f.start()).status).toHaveBeenCalledWith(403);
+      expect(f.examSessions.activateGrantBinding).not.toHaveBeenCalled();
+      expect(f.canvas.getSessionToken).not.toHaveBeenCalled();
+      expect(await f.handoff.getSessionStart(token, "1", content)).not.toBeNull();
+      expect((await f.start()).json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    }
+  );
+
+  it("rejects a legacy handoff without an exclusive binding", async () => {
+    const f = await fixture();
+    expect((await f.start()).status).toHaveBeenCalledWith(403);
+    expect(f.canvas.getSessionToken).not.toHaveBeenCalled();
+    expect(await f.handoff.getSessionStart(token, "1", content)).not.toBeNull();
+  });
+
+  it("revokes proof and refuses Canvas login when activation fails after validation", async () => {
+    const f = await fixture(true);
+    f.examSessions.activateGrantBinding.mockResolvedValueOnce({ allowed: false, reason: "SESSION_NOT_FOUND" });
+    expect((await f.start()).status).toHaveBeenCalledWith(403);
+    expect(f.canvas.getSessionToken).not.toHaveBeenCalled();
+    expect(
+      await f.handoff.resolveConfigKey("1", content, "settings", f.keys.hashForUrl(returnTo, key), returnTo)
+    ).toBeNull();
+  });
+
+  it("allows only one Canvas login for concurrent requests using the same bound handoff", async () => {
+    const f = await fixture(true);
+    const results = await Promise.all(Array.from({ length: 20 }, () => f.start()));
+    expect(results.filter((r) => r.json.mock.calls[0]?.[0]?.success === true)).toHaveLength(1);
+    expect(f.examSessions.activateGrantBinding).toHaveBeenCalledTimes(1);
     expect(f.canvas.getSessionToken).toHaveBeenCalledTimes(1);
   });
 });

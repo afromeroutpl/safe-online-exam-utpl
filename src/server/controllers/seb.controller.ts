@@ -406,7 +406,13 @@ export class SebController {
       courseId,
       contentId,
       body.configKeyHash,
-      new URL(sebCanvasSessionPath(courseId, contentId, token), base).toString()
+      new URL(sebCanvasSessionPath(courseId, contentId, token), base).toString(),
+      ...(this.config.value.seb.examSession?.enabled
+        ? ([
+            (candidate: import("../services/seb-session-handoff.service.js").SebCanvasSessionStart) =>
+              this.authorizeExclusiveHandoff(request, candidate, false)
+          ] as const)
+        : [])
     );
     // Never let a legacy capability enter a pilot course or vice versa.
     if (
@@ -463,6 +469,11 @@ export class SebController {
       }
       // Canvas accepts this URL for only seconds. Mint it after native SEB
       // password/application prompts, immediately before browser navigation.
+      if (!(await this.authorizeExclusiveHandoff(request, record, true))) {
+        await this.sessionHandoff.revokeConfigs(proofIds);
+        fail(403, serverMessage("server.seb.exclusiveSessionDenied"));
+        return;
+      }
       const sessionUrl = await this.canvasApi.getSessionToken(record.canvasUserId, record.returnTo);
       response.json({ success: true, sessionUrl });
       diagnostics.record("canvas.session_started", { outcome: "succeeded" });
@@ -583,7 +594,10 @@ export class SebController {
             target,
             consumedGrant.canvasUserId,
             consumedGrant.requiresSessionHandoff,
-            consumedGrant.launchAdmission
+            consumedGrant.launchAdmission,
+            ...(consumedGrant.examSessionBinding
+              ? ([{ ...consumedGrant.examSessionBinding, issuer: consumedGrant.issuer }] as const)
+              : [])
           );
       const current = await this.finalizeCourseScopedGrant(
         courseId,
@@ -1578,7 +1592,8 @@ export class SebController {
     target: { setting: QuizSebSetting | ContentSebSetting; settingsFingerprint: string },
     canvasUserId: string,
     requiresSessionHandoff: boolean,
-    launchAdmission?: import("../services/seb-config-grant.service.js").SebLaunchAdmission | null
+    launchAdmission?: import("../services/seb-config-grant.service.js").SebLaunchAdmission | null,
+    exclusiveSession?: SebExamGrantBinding & { issuer: string }
   ): Promise<{ buffer: Buffer; handoffDocumentIds: string[] }> {
     return this.contentCoordinator.generateConfigForGrant(
       courseId,
@@ -1586,7 +1601,8 @@ export class SebController {
       target,
       canvasUserId,
       requiresSessionHandoff,
-      launchAdmission
+      launchAdmission,
+      ...(exclusiveSession ? ([exclusiveSession] as const) : [])
     );
   }
 
@@ -2038,6 +2054,43 @@ export class SebController {
     const result = await this.examSessions.reserve(request, key, credential, settings.ipPolicy);
     if (!result.allowed) throw new ExamReservationDenied(result.reason);
     return { sessionId: result.sessionId, credentialHash: this.examSessions.hashCredential(credential) };
+  }
+
+  private async authorizeExclusiveHandoff(
+    request: Request,
+    record: import("../services/seb-session-handoff.service.js").SebCanvasSessionStart,
+    activate: boolean
+  ): Promise<boolean> {
+    const settings = this.config.value.seb.examSession;
+    if (!settings?.enabled) return true;
+    const binding = record.exclusiveSession;
+    if (!this.examSessions || !binding) return false;
+    const key = {
+      canvasIssuer: binding.issuer,
+      canvasUserId: record.canvasUserId,
+      courseId: record.courseId,
+      contentId: record.contentId
+    };
+    try {
+      const result = activate
+        ? await this.examSessions.activateGrantBinding(
+            request,
+            key,
+            binding.credentialHash,
+            settings.ipPolicy,
+            binding.sessionId
+          )
+        : await this.examSessions.validateGrantBinding(
+            request,
+            key,
+            binding.credentialHash,
+            settings.ipPolicy,
+            binding.sessionId
+          );
+      return result.allowed;
+    } catch {
+      return false;
+    }
   }
 
   private async authorizeExclusiveDownload(request: Request, grant: ConsumedSebConfigGrant): Promise<boolean> {

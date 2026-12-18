@@ -102,6 +102,35 @@ export class SebExamSessionService {
     );
   }
 
+  // Only call with a binding obtained from a verified server-side grant record.
+  async activateGrantBinding(
+    request: Request,
+    key: SebExamSessionKey,
+    credentialHash: string,
+    ipPolicy: SebExamIpPolicy,
+    sessionId: string
+  ): Promise<SebExamSessionResult> {
+    if (
+      !/^[a-f0-9]{64}$/u.test(credentialHash) ||
+      !key.canvasIssuer ||
+      !key.canvasUserId ||
+      !key.courseId ||
+      !key.contentId ||
+      !["OFF", "AUDIT", "STRICT"].includes(ipPolicy)
+    )
+      throw new Error("Invalid exclusive session binding");
+    return this.store.activate(
+      {
+        ...key,
+        sessionTokenHash: credentialHash,
+        ipAddress: this.resolveClientIp(request),
+        userAgent: request.get("user-agent")?.slice(0, 512)
+      },
+      ipPolicy,
+      sessionId
+    );
+  }
+
   async activate(
     request: Request,
     key: SebExamSessionKey,

@@ -26,7 +26,7 @@ import { CanvasApiRequestError, CanvasApiService } from "../services/canvas-api.
 import type { LearnerAssessmentAvailability } from "../services/canvas-api.service.js";
 import { SebSessionHandoffService, sebCanvasSessionPath } from "../services/seb-session-handoff.service.js";
 import type { VerifiedLtiPrincipal } from "../security/verified-lti-principal.js";
-import type { SebLaunchAdmission } from "../services/seb-config-grant.service.js";
+import type { SebLaunchAdmission, SebExamGrantBinding } from "../services/seb-config-grant.service.js";
 import {
   allowedDomains,
   canonicalCanvasAssignmentUrl,
@@ -154,7 +154,8 @@ export class SebContentCoordinator {
     target: Pick<SebConfigGrantTarget, "setting" | "settingsFingerprint" | "nativeSnapshot">,
     canvasUserId: string,
     requiresSessionHandoff: boolean,
-    launchAdmission?: SebLaunchAdmission | null
+    launchAdmission?: SebLaunchAdmission | null,
+    exclusiveSession?: SebExamGrantBinding & { issuer: string }
   ): Promise<{ buffer: Buffer; handoffDocumentIds: string[] }> {
     if (!requiresSessionHandoff) {
       return {
@@ -195,6 +196,7 @@ export class SebContentCoordinator {
         settingsFingerprint: target.settingsFingerprint,
         configKey: dynamicConfigKey,
         returnTo,
+        ...(exclusiveSession ? { exclusiveSession } : {}),
         ...(target.nativeSnapshot
           ? { nativePolicyReference: target.nativeSnapshot.grantReferenceFor(courseId, contentId) }
           : {}),

@@ -35,7 +35,7 @@ export interface SebExamGrantBinding {
   credentialHash: string;
 }
 
-function isExamGrantBinding(value: unknown): value is SebExamGrantBinding {
+export function isExamGrantBinding(value: unknown): value is SebExamGrantBinding {
   if (!value || typeof value !== "object") return false;
   const binding = value as Partial<SebExamGrantBinding>;
   return (

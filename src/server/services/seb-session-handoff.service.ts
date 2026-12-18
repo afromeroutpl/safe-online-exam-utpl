@@ -7,6 +7,8 @@ import type { TransientStateRecord } from "../data/repository-contracts.js";
 import { SebConfigKeyService } from "./seb-config-key.service.js";
 import {
   isCurrentLaunchAdmission,
+  isExamGrantBinding,
+  type SebExamGrantBinding,
   isNativePolicyReference,
   type SebLaunchAdmission
 } from "./seb-config-grant.service.js";
@@ -17,6 +19,7 @@ const HANDOFF_CONFIG_TTL_SECONDS = 12 * 60 * 60;
 const SESSION_START_TTL_MS = 15 * 60 * 1000;
 
 export interface SebCanvasSessionStart {
+  exclusiveSession?: SebExamGrantBinding & { issuer: string };
   canvasUserId: string;
   courseId: string;
   contentId: string;
@@ -52,6 +55,7 @@ export class SebSessionHandoffService {
       !id ||
       !/^[a-f0-9]{64}$/u.test(input.configKey) ||
       !canonicalProofUrl(input.returnTo) ||
+      (input.exclusiveSession !== undefined && !validExclusiveSession(input.exclusiveSession)) ||
       (input.nativePolicyReference !== undefined && !isNativePolicyReference(input.nativePolicyReference))
     ) {
       throw new Error("Invalid Canvas session handoff");
@@ -84,11 +88,13 @@ export class SebSessionHandoffService {
     courseId: string,
     contentId: string,
     configKeyHash: string,
-    url: string
+    url: string,
+    authorize?: (record: SebCanvasSessionStart) => Promise<boolean>
   ): Promise<SebCanvasSessionStart | null> {
     const record = await this.getSessionStart(token, courseId, contentId);
     // Invalid proof must not burn another student's capability.
     if (!record || !this.configKey.validateConfigKeyHashForUrl(configKeyHash, url, record.configKey)) return null;
+    if (authorize && !(await authorize(record))) return null;
     const consumed = await this.repositories.value.transientStates.consume(sessionStartDocumentId(token)!);
     return validSessionStart(consumed, courseId, contentId, true) ? consumed : null;
   }
@@ -330,8 +336,13 @@ function validSessionStart(
     typeof record.returnTo === "string" &&
     typeof record.configKey === "string" &&
     /^[a-f0-9]{64}$/u.test(record.configKey) &&
-    (record.nativePolicyReference === undefined || isNativePolicyReference(record.nativePolicyReference))
+    (record.nativePolicyReference === undefined || isNativePolicyReference(record.nativePolicyReference)) &&
+    (record.exclusiveSession === undefined || validExclusiveSession(record.exclusiveSession))
   );
+}
+
+function validExclusiveSession(value: unknown): value is SebExamGrantBinding & { issuer: string } {
+  return isExamGrantBinding(value) && "issuer" in value && typeof value.issuer === "string" && !!value.issuer;
 }
 
 function configProofUrls(returnTo: string): string[] {
