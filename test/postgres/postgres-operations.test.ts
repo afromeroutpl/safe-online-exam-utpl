@@ -73,11 +73,12 @@ describe("PostgreSQL schema operations", () => {
     );
   });
 
-  it("upgrades a populated schema 6 to schema 9 without changing existing data", async () => {
+  it("upgrades a populated schema 6 to schema 10 without changing existing data", async () => {
     const upgrade = await createPostgresTestDatabase();
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
     rmSync(join(directory, "009_seb_exam_sessions.sql"));
+    rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       const repositories = createPostgresRepositories(upgrade.database);
@@ -103,6 +104,7 @@ describe("PostgreSQL schema operations", () => {
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
     rmSync(join(directory, "009_seb_exam_sessions.sql"));
+    rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       // Ledger-only fixture: this does not exercise the external Google Docs migration SQL.
@@ -124,6 +126,7 @@ describe("PostgreSQL schema operations", () => {
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
     rmSync(join(directory, "009_seb_exam_sessions.sql"));
+    rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       await upgrade.database.query(
@@ -134,6 +137,37 @@ describe("PostgreSQL schema operations", () => {
         "SELECT to_regclass(current_schema() || '.native_application_profiles') IS NOT NULL AS exists"
       );
       expect(result.rows[0]?.exists).toBe(false);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      await upgrade.cleanup();
+    }
+  });
+
+  it("backfills the authorized IP when upgrading a populated schema 9", async () => {
+    const upgrade = await createPostgresTestDatabase();
+    const directory = copyMigrationDirectory();
+    rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
+    try {
+      await runMigrations(upgrade.database, directory);
+      await upgrade.database.query(`INSERT INTO seb_exam_sessions
+        (id, canvas_issuer, canvas_user_id, course_id, content_id, session_token_hash,
+         initial_ip_address, last_ip_address, status)
+        VALUES ('00000000-0000-4000-8000-000000000001', 'https://canvas.example.edu', '42', '1', 'classicquiz_2',
+        repeat('a', 64), '192.0.2.10', '192.0.2.20', 'ACTIVE')`);
+      await runMigrations(upgrade.database);
+      await expect(assertSchemaReady(upgrade.database)).resolves.toBeUndefined();
+      const result = await upgrade.database.query(`SELECT host(initial_ip_address) AS initial_ip,
+        host(authorized_ip_address) AS authorized_ip, host(last_ip_address) AS last_ip,
+        status, session_token_hash FROM seb_exam_sessions`);
+      expect(result.rows).toEqual([
+        {
+          initial_ip: "192.0.2.10",
+          authorized_ip: "192.0.2.10",
+          last_ip: "192.0.2.20",
+          status: "ACTIVE",
+          session_token_hash: "a".repeat(64)
+        }
+      ]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
       await upgrade.cleanup();

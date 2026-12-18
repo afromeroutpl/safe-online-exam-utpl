@@ -46,6 +46,60 @@ async function events(id: string): Promise<string[]> {
 }
 
 describe("Exclusive SEB exam sessions in PostgreSQL", () => {
+  it("authorizes a new anchor without replacing the credential or historical IP", async () => {
+    const value = input();
+    const id = await reserve(value);
+    const authorization = {
+      ...value,
+      sessionId: id,
+      expectedAuthorizedIp: value.ipAddress,
+      newIp: "198.51.100.10",
+      authorizedBy: "supervisor-1",
+      reason: "Network outage"
+    };
+    expect(await store.authorizeIpChange(authorization)).toBe("AUTHORIZED");
+    expect(await store.authorizeIpChange(authorization)).toBe("STALE_AUTHORIZATION");
+    const row = await store.findActive(value);
+    expect(row).toMatchObject({
+      id,
+      initial_ip_address: value.ipAddress,
+      last_ip_address: value.ipAddress,
+      authorized_ip_address: authorization.newIp,
+      session_token_hash: value.sessionTokenHash
+    });
+    expect(await store.validateExisting(value, "SUBNET", id)).toMatchObject({ allowed: false });
+    expect(await store.validateExisting({ ...value, ipAddress: "198.51.100.20" }, "SUBNET", id)).toMatchObject({
+      allowed: true
+    });
+    expect(
+      await store.validateExisting(
+        { ...value, ipAddress: authorization.newIp, sessionTokenHash: "b".repeat(64) },
+        "STRICT",
+        id
+      )
+    ).toMatchObject({ allowed: false, reason: "DUPLICATE_SESSION" });
+    expect(await events(id)).toContain("IP_CHANGE_AUTHORIZED");
+  });
+  it("serializes competing administrative authorizations and rejects another tenant", async () => {
+    const value = input();
+    const id = await reserve(value);
+    const authorization = {
+      ...value,
+      sessionId: id,
+      expectedAuthorizedIp: value.ipAddress,
+      newIp: "198.51.100.10",
+      authorizedBy: "supervisor-1",
+      reason: "Network outage"
+    };
+    expect(await store.authorizeIpChange({ ...authorization, canvasIssuer: "https://other.example.edu" })).toBe(
+      "SESSION_NOT_FOUND"
+    );
+    const results = await Promise.all([
+      store.authorizeIpChange(authorization),
+      store.authorizeIpChange({ ...authorization, newIp: "203.0.113.10" })
+    ]);
+    expect(results.sort()).toEqual(["AUTHORIZED", "STALE_AUTHORIZATION"]);
+  });
   it("reserves a pending session and resumes only with the same credential", async () => {
     const value = input();
     const id = await reserve(value);

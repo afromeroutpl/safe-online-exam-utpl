@@ -44,8 +44,7 @@ describe("PostgreSQL migrations", () => {
   });
 
   it("searches both source and built SQL asset locations", () => {
-    const candidates = migrationDirectoryCandidates("/workspace/app")
-      .map((candidate) => candidate.replace(/\\/g, "/"));
+    const candidates = migrationDirectoryCandidates("/workspace/app").map((candidate) => candidate.replace(/\\/g, "/"));
 
     expect(candidates).toEqual([
       "/workspace/app/src/server/data/migrations",
@@ -54,9 +53,9 @@ describe("PostgreSQL migrations", () => {
   });
 
   it("declares the current schema including scalable administrator resources", () => {
-    expect(EXPECTED_SCHEMA_VERSION).toBe(9);
+    expect(EXPECTED_SCHEMA_VERSION).toBe(10);
     const migrations = discoverMigrations();
-    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8, 9]);
+    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10]);
     expect(migrations.find((migration) => migration.version === 6)?.sql).toContain("admin_account_settings");
     expect(migrations.find((migration) => migration.version === 6)?.sql).toContain(
       "admin_course_connections_root_term_concluded_name_idx"
@@ -93,6 +92,15 @@ describe("PostgreSQL migrations", () => {
     expect(client.release).toHaveBeenCalledOnce();
   });
 
+  it("includes the approved IP authorization migration", () => {
+    const migration = discoverMigrations().find((migration) => migration.version === 10);
+    expect(migration?.name).toBe("seb_exam_ip_authorization");
+    expect(migration?.checksum).toBe("103f9197d356cb8ac945f26780ee27dcd91d50b93c0d54489854468ac4d5a1ed");
+    expect(migration?.sql).toContain("authorized_ip_address");
+    expect(migration?.sql).toContain("previous_ip_address");
+    expect(migration?.sql).toContain("authorized_by");
+  });
+
   it("includes the exclusive SEB exam sessions migration", () => {
     const migration = discoverMigrations().find((migration) => migration.version === 9);
 
@@ -102,8 +110,6 @@ describe("PostgreSQL migrations", () => {
     expect(migration?.sql).toContain("CREATE TABLE seb_exam_session_events");
     expect(migration?.sql).toContain("CREATE UNIQUE INDEX seb_exam_sessions_exclusive_idx");
   });
-
-
 });
 
 function temporaryMigrationDirectory(files: Record<string, string>): string {

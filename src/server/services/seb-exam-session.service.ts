@@ -6,6 +6,8 @@ import { AppConfig } from "../config/app-config.js";
 import { PostgresDatabase } from "../data/postgres-client.js";
 import {
   PostgresSebExamSessionStore,
+  type SebExamIpAuthorization,
+  type SebExamIpAuthorizationResult,
   type SebExamSessionKey,
   type SebExamSessionResult,
   type SebExamIpPolicy
@@ -168,6 +170,11 @@ export class SebExamSessionService {
       ipAddress: this.resolveClientIp(request),
       userAgent: request.get("user-agent")?.slice(0, 512)
     };
+  }
+
+  // No public route: authorization of the supervisor belongs to the administrative caller.
+  async authorizeIpChange(input: SebExamIpAuthorization): Promise<SebExamIpAuthorizationResult> {
+    return this.store.authorizeIpChange(input);
   }
 
   async markDisconnected(timeoutSeconds: number): Promise<number> {

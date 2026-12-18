@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { randomUUID } from "node:crypto";
 import type { PostgresDatabase } from "../postgres-client.js";
 import { queryRows } from "./collection-store.js";
@@ -27,6 +28,7 @@ export interface SebExamSessionRecord {
   content_id: string;
   session_token_hash: string;
   initial_ip_address: string;
+  authorized_ip_address: string;
   last_ip_address: string;
   ip_change_count: number;
   status: SebExamSessionStatus;
@@ -47,6 +49,16 @@ export type SebExamSessionResult =
       allowed: false;
       reason: "DUPLICATE_SESSION" | "IP_CHANGE" | "SESSION_NOT_FOUND";
     };
+
+export interface SebExamIpAuthorization extends SebExamSessionKey {
+  sessionId: string;
+  expectedAuthorizedIp: string;
+  newIp: string;
+  authorizedBy: string;
+  reason: string;
+}
+
+export type SebExamIpAuthorizationResult = "AUTHORIZED" | "UNCHANGED" | "SESSION_NOT_FOUND" | "STALE_AUTHORIZATION";
 
 const ACTIVE_STATES = "'PENDING', 'ACTIVE', 'DISCONNECTED'";
 
@@ -113,10 +125,10 @@ export class PostgresSebExamSessionStore {
           client,
           `INSERT INTO seb_exam_sessions (
              id, canvas_issuer, canvas_user_id, course_id, content_id,
-             session_token_hash, initial_ip_address, last_ip_address,
+             session_token_hash, initial_ip_address, authorized_ip_address, last_ip_address,
              user_agent, status
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $7::inet, $8, 'PENDING')
+           VALUES ($1, $2, $3, $4, $5, $6, $7::inet, $7::inet, $7::inet, $8, 'PENDING')
            ON CONFLICT (
              canvas_issuer, canvas_user_id, course_id, content_id
            )
@@ -155,24 +167,24 @@ export class PostgresSebExamSessionStore {
       const existing = await queryRows<
         SebExamSessionRecord & {
           same_token: boolean;
-          same_initial_ip: boolean;
+          same_authorized_ip: boolean;
           same_last_ip: boolean;
-          same_initial_subnet: boolean;
+          same_authorized_subnet: boolean;
         }
       >(
         client,
         `SELECT *,
            session_token_hash = $5 AS same_token,
-           initial_ip_address = $6::inet AS same_initial_ip,
+           authorized_ip_address = $6::inet AS same_authorized_ip,
            last_ip_address = $6::inet AS same_last_ip,
            CASE
-             WHEN family(initial_ip_address) <> family($6::inet) THEN false
+             WHEN family(authorized_ip_address) <> family($6::inet) THEN false
              ELSE
-               network(set_masklen(initial_ip_address,
-                 CASE family(initial_ip_address) WHEN 4 THEN $8::integer ELSE $9::integer END)) =
+               network(set_masklen(authorized_ip_address,
+                 CASE family(authorized_ip_address) WHEN 4 THEN $8::integer ELSE $9::integer END)) =
                network(set_masklen($6::inet,
                  CASE family($6::inet) WHEN 4 THEN $8::integer ELSE $9::integer END))
-           END AS same_initial_subnet
+           END AS same_authorized_subnet
          FROM seb_exam_sessions
          WHERE canvas_issuer = $1
            AND canvas_user_id = $2
@@ -219,8 +231,8 @@ export class PostgresSebExamSessionStore {
       }
 
       if (
-        (ipPolicy === "STRICT" && !current.same_initial_ip) ||
-        (ipPolicy === "SUBNET" && !current.same_initial_subnet)
+        (ipPolicy === "STRICT" && !current.same_authorized_ip) ||
+        (ipPolicy === "SUBNET" && !current.same_authorized_subnet)
       ) {
         await client.query(
           `INSERT INTO seb_exam_session_events (
@@ -231,7 +243,7 @@ export class PostgresSebExamSessionStore {
             current.id,
             input.ipAddress,
             input.userAgent ?? null,
-            ipPolicy === "SUBNET" ? "Outside authorized initial subnet" : "Strict IP policy",
+            ipPolicy === "SUBNET" ? "Outside authorized subnet" : "Strict IP policy",
             ipPolicy === "SUBNET" ? "IP_SUBNET_CHANGE_DENIED" : "IP_CHANGE_DENIED"
           ]
         );
@@ -291,6 +303,61 @@ export class PostgresSebExamSessionStore {
         sessionId: current.id,
         resumed: true
       };
+    });
+  }
+
+  // Internal operation only: caller must authenticate and authorize the supervisor.
+  async authorizeIpChange(input: SebExamIpAuthorization): Promise<SebExamIpAuthorizationResult> {
+    if (
+      !input.canvasIssuer ||
+      !input.canvasUserId ||
+      !input.courseId ||
+      !input.contentId ||
+      !input.sessionId ||
+      !input.authorizedBy.trim() ||
+      input.authorizedBy.length > 256 ||
+      !input.reason.trim() ||
+      input.reason.length > 1024 ||
+      !isIP(input.expectedAuthorizedIp) ||
+      !isIP(input.newIp)
+    ) {
+      throw new Error("Invalid exam IP authorization");
+    }
+    return this.database.withTransaction(async (client) => {
+      const rows = await queryRows<{ id: string; previous_ip: string; matches: boolean; unchanged: boolean }>(
+        client,
+        `SELECT id, host(authorized_ip_address) AS previous_ip,
+                authorized_ip_address = $6::inet AS matches,
+                authorized_ip_address = $7::inet AS unchanged
+         FROM seb_exam_sessions
+         WHERE canvas_issuer = $1 AND canvas_user_id = $2 AND course_id = $3
+           AND content_id = $4 AND id::text = $5 AND status IN (${ACTIVE_STATES})
+         FOR UPDATE`,
+        [
+          input.canvasIssuer,
+          input.canvasUserId,
+          input.courseId,
+          input.contentId,
+          input.sessionId,
+          input.expectedAuthorizedIp,
+          input.newIp
+        ]
+      );
+      const row = rows[0];
+      if (!row) return "SESSION_NOT_FOUND";
+      if (!row.matches) return "STALE_AUTHORIZATION";
+      if (row.unchanged) return "UNCHANGED";
+      await client.query(
+        `UPDATE seb_exam_sessions SET authorized_ip_address = $2::inet, updated_at = now() WHERE id = $1`,
+        [row.id, input.newIp]
+      );
+      await client.query(
+        `INSERT INTO seb_exam_session_events
+           (exam_session_id, event_type, ip_address, previous_ip_address, authorized_by, reason)
+         VALUES ($1, 'IP_CHANGE_AUTHORIZED', $2::inet, $3::inet, $4, $5)`,
+        [row.id, input.newIp, row.previous_ip, input.authorizedBy.trim(), input.reason.trim()]
+      );
+      return "AUTHORIZED";
     });
   }
 
