@@ -420,6 +420,29 @@ export class SebConfigGrantService {
     );
   }
 
+  async inspectGrant(
+    token: string | undefined | null,
+    courseId: string,
+    contentId: string,
+    reuse: SebConfigGrantReuseSettings
+  ): Promise<ConsumedSebConfigGrant | null> {
+    const canonical = canonicalSebConfigContentId(contentId);
+    if (!canonical || !token || !/^[A-Za-z0-9_-]{43}$/u.test(token)) return null;
+    const record = await this.repositories.value.transientStates.get(grantDocumentId(token));
+    if (
+      !isConfigGrantRecord(record) ||
+      record.consumedAt ||
+      isExpired(record.expiresAt) ||
+      !safeEqual(record.courseId, courseId) ||
+      !safeEqual(record.contentId, canonical) ||
+      (reuse.enabled &&
+        record.configGrantReuseEligible === true &&
+        !isReusableGrant(record, courseId, canonical, reuse))
+    )
+      return null;
+    return consumedGrantFromRecord(record);
+  }
+
   getTokenTtlSeconds(): number {
     return GRANT_TTL_SECONDS;
   }

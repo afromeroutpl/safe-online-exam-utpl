@@ -32,6 +32,33 @@ describe("SebConfigGrantService", () => {
     await expect(service.consumeGrant(token, "course-1", "classicquiz_101")).resolves.toBeNull();
   });
 
+  it("inspects a bound grant without consuming it", async () => {
+    const service = grantService();
+    const binding = { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) };
+    const token = await service.mintGrant(
+      requestDouble(),
+      principal(),
+      "course-1",
+      "101",
+      "fingerprint",
+      undefined,
+      undefined,
+      false,
+      binding
+    );
+    const reuse = { enabled: false, ttlSeconds: 120, maxDownloads: 5 };
+    for (let i = 0; i < 2; i++) {
+      await expect(service.inspectGrant(token, "course-1", "101", reuse)).resolves.toMatchObject({
+        examSessionBinding: binding
+      });
+    }
+    await expect(service.inspectGrant(token, "course-1", "102", reuse)).resolves.toBeNull();
+    await expect(service.consumeGrant(token, "course-1", "101")).resolves.toMatchObject({
+      examSessionBinding: binding
+    });
+    await expect(service.inspectGrant(token, "course-1", "101", reuse)).resolves.toBeNull();
+  });
+
   it("preserves the exclusive session binding when consuming a grant", async () => {
     const service = grantService();
     const binding = { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) };

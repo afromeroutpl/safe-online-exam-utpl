@@ -44,6 +44,7 @@ import {
   canonicalSebConfigContentId,
   sameSebConfigSettingsFingerprint,
   type SebConfigGrantDownloadAcquisition,
+  type ConsumedSebConfigGrant,
   type SebExamGrantBinding,
   type SebBrowserLaunchPurpose,
   SebConfigGrantRateLimitError,
@@ -492,7 +493,7 @@ export class SebController {
     @Query("grant") grant?: string
   ): Promise<void> {
     if (request.method?.toUpperCase() === "HEAD") {
-      await this.inspectConfigDownload(response, courseId, contentId, grant);
+      await this.inspectConfigDownload(response, courseId, contentId, grant, request);
       return;
     }
     if (
@@ -508,6 +509,16 @@ export class SebController {
       return;
     }
     const reuse = this.grantReuseSettings();
+    if (this.config.value.seb.examSession?.enabled) {
+      const inspected = await this.configGrants.inspectGrant(grant, courseId, canonicalContentId, reuse);
+      if (!inspected || !(await this.authorizeExclusiveDownload(request, inspected))) {
+        response
+          .status(403)
+          .setHeader("cache-control", "no-store")
+          .send(serverMessage("server.seb.exclusiveSessionDenied"));
+        return;
+      }
+    }
     const acquisition =
       typeof this.configGrants.acquireGrantForDownload === "function"
         ? await this.configGrants.acquireGrantForDownload(grant, courseId, canonicalContentId, reuse)
@@ -606,6 +617,13 @@ export class SebController {
           return;
         }
       }
+      if (!(await this.authorizeExclusiveDownload(request, consumedGrant))) {
+        response
+          .status(403)
+          .setHeader("cache-control", "no-store")
+          .send(serverMessage("server.seb.exclusiveSessionDenied"));
+        return;
+      }
       // Certificate validity may change while a configuration is in the short
       // single-flight cache. Recheck it before serving encrypted output.
       this.sebConfig.assertConfigurationDownloadReady();
@@ -663,7 +681,8 @@ export class SebController {
     @Res() response: Response,
     @Param("courseId") courseId: string,
     @Param("contentId") contentId: string,
-    @Query("grant") grant?: string
+    @Query("grant") grant?: string,
+    @Req() request?: Request
   ): Promise<void> {
     const canonicalContentId = canonicalSebConfigContentId(contentId);
     const reuse = this.grantReuseSettings();
@@ -672,6 +691,13 @@ export class SebController {
         ? await this.configGrants.validateGrant(grant, courseId, canonicalContentId, reuse)
         : await this.configGrants.validateGrant(grant, courseId, canonicalContentId)
       : false;
+    if (valid && canonicalContentId && this.config.value.seb.examSession?.enabled) {
+      const inspected = await this.configGrants.inspectGrant(grant, courseId, canonicalContentId, reuse);
+      if (!request || !inspected || !(await this.authorizeExclusiveDownload(request, inspected))) {
+        response.status(403).setHeader("cache-control", "no-store").send();
+        return;
+      }
+    }
     if (!valid) {
       response.status(403).setHeader("cache-control", "no-store").send();
       return;
@@ -2012,6 +2038,29 @@ export class SebController {
     const result = await this.examSessions.reserve(request, key, credential, settings.ipPolicy);
     if (!result.allowed) throw new ExamReservationDenied(result.reason);
     return { sessionId: result.sessionId, credentialHash: this.examSessions.hashCredential(credential) };
+  }
+
+  private async authorizeExclusiveDownload(request: Request, grant: ConsumedSebConfigGrant): Promise<boolean> {
+    const settings = this.config.value.seb.examSession;
+    if (!settings?.enabled || !grant.requiresSessionHandoff) return true;
+    if (!this.examSessions || !grant.examSessionBinding) return false;
+    try {
+      const result = await this.examSessions.validateGrantBinding(
+        request,
+        {
+          canvasIssuer: grant.issuer,
+          canvasUserId: grant.canvasUserId,
+          courseId: grant.courseId,
+          contentId: grant.contentId
+        },
+        grant.examSessionBinding.credentialHash,
+        settings.ipPolicy,
+        grant.examSessionBinding.sessionId
+      );
+      return result.allowed;
+    } catch {
+      return false;
+    }
   }
 
   private grantReuseSettings() {

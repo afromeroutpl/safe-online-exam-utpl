@@ -1463,6 +1463,74 @@ describe("SebController route contracts", () => {
     expect(missingResponse.status).toHaveBeenCalledWith(404);
   });
 
+  it.each([true, false])("checks exclusive reservation on HEAD (allowed=%s)", async (allowed) => {
+    const binding = { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) };
+    const grant = {
+      issuer: "https://canvas.example.edu",
+      canvasUserId: "student-1",
+      courseId: "course-1",
+      contentId: "classicquiz_23455",
+      requiresSessionHandoff: true,
+      examSessionBinding: binding
+    };
+    const validateGrantBinding = vi
+      .fn()
+      .mockResolvedValue(allowed ? { allowed: true } : { allowed: false, reason: "IP_CHANGE" });
+    const { controller, configGrants } = controllerWith({
+      examSession: { enabled: true, ipPolicy: "STRICT" },
+      examSessions: { validateGrantBinding },
+      configGrants: { validateGrant: vi.fn().mockResolvedValue(true), inspectGrant: vi.fn().mockResolvedValue(grant) }
+    });
+    const request = { ...requestDouble(), method: "HEAD" };
+    const response = responseDouble();
+    await controller.downloadConfig(request, response, "course-1", "classicquiz_23455", "g".repeat(43));
+    expect(response.status).toHaveBeenCalledWith(allowed ? 200 : 403);
+    expect(validateGrantBinding).toHaveBeenCalledWith(
+      request,
+      {
+        canvasIssuer: grant.issuer,
+        canvasUserId: grant.canvasUserId,
+        courseId: grant.courseId,
+        contentId: grant.contentId
+      },
+      binding.credentialHash,
+      "STRICT",
+      binding.sessionId
+    );
+    expect(configGrants.consumeGrant).not.toHaveBeenCalled();
+  });
+
+  it.each(["IP_CHANGE", "SESSION_NOT_FOUND", "DUPLICATE_SESSION"])(
+    "rejects GET before consuming grant when reservation fails: %s",
+    async (reason) => {
+      const validateGrantBinding = vi.fn().mockResolvedValue({ allowed: false, reason });
+      const acquireGrantForDownload = vi.fn();
+      const { controller, configGrants } = controllerWith({
+        examSession: { enabled: true, ipPolicy: "STRICT" },
+        examSessions: { validateGrantBinding },
+        configGrants: {
+          acquireGrantForDownload,
+          inspectGrant: vi
+            .fn()
+            .mockResolvedValue({
+              issuer: "https://canvas.example.edu",
+              canvasUserId: "student-1",
+              courseId: "course-1",
+              contentId: "classicquiz_23455",
+              requiresSessionHandoff: true,
+              examSessionBinding: { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) }
+            })
+        }
+      });
+      const response = responseDouble();
+      await controller.downloadConfig(requestDouble(), response, "course-1", "classicquiz_23455", "g".repeat(43));
+      expect(response.status).toHaveBeenCalledWith(403);
+      expect(validateGrantBinding).toHaveBeenCalledOnce();
+      expect(acquireGrantForDownload).not.toHaveBeenCalled();
+      expect(configGrants.consumeGrant).not.toHaveBeenCalled();
+    }
+  );
+
   it("accepts Windows HEAD probes without consuming the GET grant path", async () => {
     const { controller, configGrants } = controllerWith();
     configGrants.validateGrant = vi.fn().mockResolvedValue(true);
