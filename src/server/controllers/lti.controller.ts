@@ -431,6 +431,9 @@ export class LtiController {
         userId: principal.canvasUserId,
         accountId: principal.accountId,
         rootAccountId: principal.rootAccountId,
+        examManagementEnabled:
+          this.config.value.seb.examSession?.enabled === true &&
+          this.config.value.seb.examSession?.adminManagementEnabled === true,
         authToken: createAdminActionToken(this.config, principal.canvasUserId, principal.rootAccountId, {
           subject: principal.subject,
           deploymentId: principal.deploymentId,
@@ -590,6 +593,9 @@ export class LtiController {
             ).length
           },
           quizzes,
+          examManagementEnabled:
+            this.config.value.seb.examSession?.enabled === true &&
+            this.config.value.seb.examSession?.instructorManagementEnabled === true,
           quizSebSettings,
           authToken: createActionToken(this.config, userId, courseId, {
             subject: request.session!.verifiedLtiPrincipal!.subject,

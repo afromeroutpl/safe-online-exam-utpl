@@ -1,3 +1,4 @@
+import { ExamManagementPanel } from "../exam-management/panel.js";
 import { formatMessage } from "../../lib/i18n-format.js";
 import { getLocale, t } from "../../lib/i18n.js";
 import { BookOpen, ExternalLink, Lock, RefreshCw, Search, Settings, Shield, ShieldCheck, Unlock } from "lucide-react";
@@ -256,6 +257,10 @@ export function TeacherDashboard({ data }: { data: Record<string, any> }) {
           </button>
         </div>
       </header>
+
+      {data.examManagementEnabled === true && (
+        <ExamManagementPanel courseId={data.courseId} assessments={items} authToken={data.authToken} />
+      )}
 
       <Suspense fallback={<InstructorDialogLoadingFallback />}>
         {showSetupWizard && (

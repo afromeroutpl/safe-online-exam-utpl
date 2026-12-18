@@ -1,3 +1,4 @@
+import { ExamManagementPanel } from "../exam-management/panel.js";
 import { AlertCircle, BookOpen, RefreshCw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -565,6 +566,15 @@ export function AdminDashboard({ data }: { data: Record<string, any> }) {
           onRotateCourseQuitPassword={(course) => void rotateCourseQuitPassword(course)}
           onMutate={(key, url, init, successMessage) => void mutate(key, url, init, successMessage)}
           onResetCourse={setCourseToReset}
+        />
+      )}
+
+      {activeSection === "courses" && data.examManagementEnabled === true && selectedCourse && (
+        <ExamManagementPanel
+          key={selectedCourse.id}
+          courseId={selectedCourse.id}
+          assessments={selectedCourse.assessments || []}
+          authToken={data.authToken}
         />
       )}
 

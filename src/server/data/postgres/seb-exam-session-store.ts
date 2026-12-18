@@ -54,6 +54,7 @@ export interface SebExamIpAuthorization extends SebExamSessionKey {
   sessionId: string;
   expectedAuthorizedIp: string;
   newIp: string;
+  blockedEventId?: string;
   authorizedBy: string;
   reason: string;
 }
@@ -319,6 +320,7 @@ export class PostgresSebExamSessionStore {
       !input.reason.trim() ||
       input.reason.length > 1024 ||
       !isIP(input.expectedAuthorizedIp) ||
+      (input.blockedEventId !== undefined && !/^\d{1,18}$/u.test(input.blockedEventId)) ||
       !isIP(input.newIp)
     ) {
       throw new Error("Invalid exam IP authorization");
@@ -346,6 +348,19 @@ export class PostgresSebExamSessionStore {
       const row = rows[0];
       if (!row) return "SESSION_NOT_FOUND";
       if (!row.matches) return "STALE_AUTHORIZATION";
+      if (input.blockedEventId !== undefined) {
+        const eligible = await queryRows<{ id: string }>(
+          client,
+          `SELECT id::text AS id FROM seb_exam_session_events
+           WHERE exam_session_id = $1 AND id = $2::bigint
+             AND event_type IN ('IP_CHANGE_DENIED', 'IP_SUBNET_CHANGE_DENIED')
+             AND ip_address = $3::inet
+             AND id > COALESCE((SELECT max(id) FROM seb_exam_session_events
+               WHERE exam_session_id = $1 AND event_type = 'IP_CHANGE_AUTHORIZED'), 0)`,
+          [row.id, input.blockedEventId, input.newIp]
+        );
+        if (!eligible.length) return "STALE_AUTHORIZATION";
+      }
       if (row.unchanged) return "UNCHANGED";
       await client.query(
         `UPDATE seb_exam_sessions SET authorized_ip_address = $2::inet, updated_at = now() WHERE id = $1`,

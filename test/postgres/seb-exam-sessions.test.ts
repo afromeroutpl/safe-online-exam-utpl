@@ -100,6 +100,35 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
     ]);
     expect(results.sort()).toEqual(["AUTHORIZED", "STALE_AUTHORIZATION"]);
   });
+  it("rejects a previously consumed blocked event even after the authorized IP cycles back", async () => {
+    const value = input();
+    const id = await reserve(value);
+    const newIp = "198.51.100.10";
+    await store.validateExisting({ ...value, ipAddress: newIp }, "STRICT", id);
+    const result = await db.database.query<{ id: string }>(
+      "SELECT id::text AS id FROM seb_exam_session_events WHERE exam_session_id=$1 AND event_type='IP_CHANGE_DENIED'",
+      [id]
+    );
+    const authorization = {
+      ...value,
+      sessionId: id,
+      expectedAuthorizedIp: value.ipAddress,
+      newIp,
+      authorizedBy: "supervisor",
+      reason: "Verified",
+      blockedEventId: result.rows[0].id
+    };
+    expect(await store.authorizeIpChange(authorization)).toBe("AUTHORIZED");
+    expect(
+      await store.authorizeIpChange({
+        ...authorization,
+        blockedEventId: undefined,
+        expectedAuthorizedIp: newIp,
+        newIp: value.ipAddress
+      })
+    ).toBe("AUTHORIZED");
+    expect(await store.authorizeIpChange(authorization)).toBe("STALE_AUTHORIZATION");
+  });
   it("reserves a pending session and resumes only with the same credential", async () => {
     const value = input();
     const id = await reserve(value);

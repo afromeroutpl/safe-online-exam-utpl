@@ -136,6 +136,7 @@ export class SebExamManagementController {
       sessionId,
       expectedAuthorizedIp: input.expectedAuthorizedIp,
       newIp: event.ip_address,
+      blockedEventId: input.eventId,
       authorizedBy: scope.principal.canvasUserId,
       reason: input.reason
     });
