@@ -660,6 +660,8 @@ describe("AppConfig", () => {
 
     expect(config.seb.examSession).toEqual({
       enabled: false,
+      adminManagementEnabled: false,
+      instructorManagementEnabled: false,
       ipPolicy: "STRICT",
       ipV4PrefixLength: 24,
       ipV6PrefixLength: 64,
@@ -678,6 +680,8 @@ describe("AppConfig", () => {
 
     expect(config.seb.examSession).toEqual({
       enabled: true,
+      adminManagementEnabled: false,
+      instructorManagementEnabled: false,
       ipPolicy: "AUDIT",
       ipV4PrefixLength: 24,
       ipV6PrefixLength: 64,

@@ -10,6 +10,7 @@ import { JwkController } from "./controllers/jwk.controller.js";
 import { LtiController } from "./controllers/lti.controller.js";
 import { OAuthController } from "./controllers/oauth.controller.js";
 import { QuizController } from "./controllers/quiz.controller.js";
+import { SebExamManagementController } from "./controllers/seb-exam-management.controller.js";
 import { SebController } from "./controllers/seb.controller.js";
 import { StaticJsController } from "./controllers/static-js.controller.js";
 import { AssessmentService } from "./services/assessment.service.js";
@@ -41,6 +42,7 @@ import { DistributedAdmissionService } from "./security/distributed-admission.js
     OAuthController,
     QuizController,
     SebController,
+    SebExamManagementController,
     StaticJsController
   ],
   providers: [

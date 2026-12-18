@@ -91,6 +91,8 @@ export interface AppConfigSnapshot {
   seb: {
     examSession: {
       enabled: boolean;
+      adminManagementEnabled: boolean;
+      instructorManagementEnabled: boolean;
       ipPolicy: "OFF" | "AUDIT" | "STRICT" | "SUBNET";
       ipV4PrefixLength: number;
       ipV6PrefixLength: number;
@@ -271,6 +273,8 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
     seb: {
       examSession: {
         enabled: parseSebExamSessionEnabled(env.SEB_SINGLE_EXAM_SESSION_ENABLED),
+        adminManagementEnabled: parseBoolean(env.SEB_EXAM_ADMIN_MANAGEMENT_ENABLED, false),
+        instructorManagementEnabled: parseBoolean(env.SEB_EXAM_INSTRUCTOR_MANAGEMENT_ENABLED, false),
         ipPolicy: parseSebExamIpPolicy(env.SEB_EXAM_IP_POLICY),
         ipV4PrefixLength: parseSebExamSessionSeconds(
           env.SEB_EXAM_IP_V4_PREFIX_LENGTH,
