@@ -34,26 +34,27 @@ describe("PostgreSQL schema readiness", () => {
   const examSessions = discoverMigrations().find((migration) => migration.version === 9)!;
 
   const ipAuthorization = discoverMigrations().find((migration) => migration.version === 10)!;
-  const current = [...baseline, nativeApplications, examSessions, ipAuthorization];
+  const attempts = discoverMigrations().find((migration) => migration.version === 11)!;
+  const current = [...baseline, nativeApplications, examSessions, ipAuthorization, attempts];
 
-  it("requires migration 10 and accepts the current strict schema", async () => {
+  it("requires migration 11 and accepts the current strict schema", async () => {
     await expect(assertSchemaReady(databaseWithMigrations(current) as never)).resolves.toBeUndefined();
 
     await expect(assertSchemaReady(databaseWithMigrations(baseline) as never)).rejects.toThrow(
-      "PostgreSQL schema version 6 does not match required version 10"
+      "PostgreSQL schema version 6 does not match required version 11"
     );
 
     await expect(assertSchemaReady(databaseWithMigrations([...baseline, googleDocsStage2]) as never)).rejects.toThrow(
-      "PostgreSQL schema version 7 does not match required version 10"
+      "PostgreSQL schema version 7 does not match required version 11"
     );
 
     await expect(assertSchemaReady(databaseWithMigrations([...baseline, nativeApplications]) as never)).rejects.toThrow(
-      "PostgreSQL schema version 8 does not match required version 10"
+      "PostgreSQL schema version 8 does not match required version 11"
     );
   });
 
   it("accepts the verified Google Docs migration only in its explicit profile", async () => {
-    const combined = [...baseline, googleDocsStage2, nativeApplications, examSessions, ipAuthorization];
+    const combined = [...baseline, googleDocsStage2, nativeApplications, examSessions, ipAuthorization, attempts];
 
     await expect(assertSchemaReady(databaseWithMigrations(combined) as never)).rejects.toThrow("migration 7");
 
@@ -68,7 +69,8 @@ describe("PostgreSQL schema readiness", () => {
           { ...googleDocsStage2, checksum: "different" },
           nativeApplications,
           examSessions,
-          ipAuthorization
+          ipAuthorization,
+          attempts
         ]) as never,
         GOOGLE_DOCS_STAGE2_V7_SCHEMA_COMPATIBILITY_PROFILE
       )
@@ -82,7 +84,8 @@ describe("PostgreSQL schema readiness", () => {
           ...baseline,
           { ...nativeApplications, checksum: "different" },
           examSessions,
-          ipAuthorization
+          ipAuthorization,
+          attempts
         ]) as never
       )
     ).rejects.toThrow("approved checksum and name");
@@ -93,7 +96,8 @@ describe("PostgreSQL schema readiness", () => {
           ...baseline,
           { ...nativeApplications, name: "other" },
           examSessions,
-          ipAuthorization
+          ipAuthorization,
+          attempts
         ]) as never
       )
     ).rejects.toThrow("approved checksum and name");
@@ -106,7 +110,8 @@ describe("PostgreSQL schema readiness", () => {
           ...baseline,
           nativeApplications,
           { ...examSessions, checksum: "different" },
-          ipAuthorization
+          ipAuthorization,
+          attempts
         ]) as never
       )
     ).rejects.toThrow("approved checksum and name");
@@ -117,7 +122,8 @@ describe("PostgreSQL schema readiness", () => {
           ...baseline,
           nativeApplications,
           { ...examSessions, name: "other" },
-          ipAuthorization
+          ipAuthorization,
+          attempts
         ]) as never
       )
     ).rejects.toThrow("approved checksum and name");
@@ -125,16 +131,16 @@ describe("PostgreSQL schema readiness", () => {
 
   it("rejects migration 9 when migration 8 is missing", async () => {
     await expect(
-      assertSchemaReady(databaseWithMigrations([...baseline, examSessions, ipAuthorization]) as never)
+      assertSchemaReady(databaseWithMigrations([...baseline, examSessions, ipAuthorization, attempts]) as never)
     ).rejects.toThrow("native application migration");
   });
 
   it("rejects future migrations and unsupported compatibility profiles", async () => {
     await expect(
       assertSchemaReady(
-        databaseWithMigrations([...current, { version: 11, name: "future", checksum: "future" }]) as never
+        databaseWithMigrations([...current, { version: 12, name: "future", checksum: "future" }]) as never
       )
-    ).rejects.toThrow("PostgreSQL schema version 11 does not match required version 10");
+    ).rejects.toThrow("PostgreSQL schema version 12 does not match required version 11");
 
     await expect(assertSchemaReady(databaseWithMigrations(current) as never, "accept-anything")).rejects.toThrow(
       "Unsupported PostgreSQL schema compatibility profile"
@@ -144,7 +150,7 @@ describe("PostgreSQL schema readiness", () => {
   it("rejects schema 9 without IP authorization migration", async () => {
     await expect(
       assertSchemaReady(databaseWithMigrations([...baseline, nativeApplications, examSessions]) as never)
-    ).rejects.toThrow("PostgreSQL schema version 9 does not match required version 10");
+    ).rejects.toThrow("PostgreSQL schema version 9 does not match required version 11");
   });
 
   it("rejects an unexpected checksum or name for migration 10", async () => {
@@ -153,14 +159,16 @@ describe("PostgreSQL schema readiness", () => {
       { ...ipAuthorization, name: "other" }
     ]) {
       await expect(
-        assertSchemaReady(databaseWithMigrations([...baseline, nativeApplications, examSessions, invalid]) as never)
+        assertSchemaReady(
+          databaseWithMigrations([...baseline, nativeApplications, examSessions, invalid, attempts]) as never
+        )
       ).rejects.toThrow("IP authorization migration does not match the approved checksum and name");
     }
   });
 
   it("rejects migration 10 when migration 9 is missing", async () => {
     await expect(
-      assertSchemaReady(databaseWithMigrations([...baseline, nativeApplications, ipAuthorization]) as never)
+      assertSchemaReady(databaseWithMigrations([...baseline, nativeApplications, ipAuthorization, attempts]) as never)
     ).rejects.toThrow("SEB exam sessions migration");
   });
 

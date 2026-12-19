@@ -5,7 +5,7 @@ import {
   STRICT_DATABASE_SCHEMA_COMPATIBILITY_PROFILE
 } from "./schema-compatibility.js";
 
-export const EXPECTED_SCHEMA_VERSION = 10;
+export const EXPECTED_SCHEMA_VERSION = 11;
 
 const NATIVE_APPLICATION_MIGRATION = {
   version: 8,
@@ -89,6 +89,14 @@ export async function assertSchemaReady(
     ipAuthorization.checksum !== IP_AUTHORIZATION_MIGRATION.checksum
   ) {
     throw new Error("PostgreSQL IP authorization migration does not match the approved checksum and name");
+  }
+
+  const attempts = appliedMigrations.find(({ version }) => version === 11);
+  if (
+    attempts?.name !== "seb_exam_attempts" ||
+    attempts.checksum !== "73d5069745cdbd75a7bdfd57348aea6a31422c1168cfe156c9c70242660cfc93"
+  ) {
+    throw new Error("PostgreSQL SEB exam attempts migration does not match the approved checksum and name");
   }
 
   const optional = appliedMigrations.find(({ version }) => version === GOOGLE_DOCS_STAGE2_V7_MIGRATION.version);

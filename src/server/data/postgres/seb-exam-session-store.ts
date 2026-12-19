@@ -37,6 +37,9 @@ export interface SebExamSessionRecord {
   last_heartbeat_at: Date;
   disconnected_at: Date | null;
   ended_at: Date | null;
+  canvas_submission_id: string | null;
+  canvas_attempt: number | null;
+  canvas_finished_at: Date | null;
 }
 
 export type SebExamSessionResult =
@@ -60,6 +63,16 @@ export interface SebExamIpAuthorization extends SebExamSessionKey {
 }
 
 export type SebExamIpAuthorizationResult = "AUTHORIZED" | "UNCHANGED" | "SESSION_NOT_FOUND" | "STALE_AUTHORIZATION";
+
+// Internal evidence only. Never populate these fields from a browser request.
+export interface SebExamAttemptBinding extends SebExamSessionKey {
+  sessionId: string;
+  sessionTokenHash: string;
+  submissionId: string;
+  attempt: number;
+}
+
+export type SebExamAttemptResult = "APPLIED" | "UNCHANGED" | "CONFLICT";
 
 const ACTIVE_STATES = "'PENDING', 'ACTIVE', 'DISCONNECTED'";
 
@@ -373,6 +386,86 @@ export class PostgresSebExamSessionStore {
         [row.id, input.newIp, row.previous_ip, input.authorizedBy.trim(), input.reason.trim()]
       );
       return "AUTHORIZED";
+    });
+  }
+
+  // The caller must verify the exact attempt against Canvas before invoking either operation.
+  async bindAttempt(input: SebExamAttemptBinding): Promise<SebExamAttemptResult> {
+    return this.updateAttempt(input);
+  }
+
+  async completeAttempt(input: SebExamAttemptBinding, finishedAt: Date): Promise<SebExamAttemptResult> {
+    if (!(finishedAt instanceof Date) || !Number.isFinite(finishedAt.getTime()) || finishedAt.getTime() > Date.now()) {
+      throw new Error("Invalid Canvas completion time");
+    }
+    return this.updateAttempt(input, finishedAt);
+  }
+
+  private async updateAttempt(input: SebExamAttemptBinding, finishedAt?: Date): Promise<SebExamAttemptResult> {
+    if (
+      !/^[1-9][0-9]*$/u.test(input.submissionId) ||
+      !Number.isInteger(input.attempt) ||
+      input.attempt < 1 ||
+      input.attempt > 2147483647 ||
+      !/^[a-f0-9]{64}$/u.test(input.sessionTokenHash)
+    ) {
+      throw new Error("Invalid Canvas attempt binding");
+    }
+    return this.database.withTransaction(async (client) => {
+      const rows = await queryRows<SebExamSessionRecord>(
+        client,
+        `SELECT * FROM seb_exam_sessions WHERE id = $1 AND canvas_issuer = $2 AND canvas_user_id = $3
+          AND course_id = $4 AND content_id = $5 AND session_token_hash = $6 FOR UPDATE`,
+        [
+          input.sessionId,
+          input.canvasIssuer,
+          input.canvasUserId,
+          input.courseId,
+          input.contentId,
+          input.sessionTokenHash
+        ]
+      );
+      const row = rows[0];
+      if (!row) return "CONFLICT";
+      const matches = row.canvas_submission_id === input.submissionId && row.canvas_attempt === input.attempt;
+      if (
+        row.status === "COMPLETED" &&
+        matches &&
+        finishedAt &&
+        row.canvas_finished_at?.getTime() === finishedAt.getTime()
+      )
+        return "UNCHANGED";
+      if (row.status !== "ACTIVE" && row.status !== "DISCONNECTED") return "CONFLICT";
+      if (finishedAt) {
+        if (!matches || !row.started_at || finishedAt < row.started_at) return "CONFLICT";
+        await client.query(
+          `UPDATE seb_exam_sessions SET status = 'COMPLETED', canvas_finished_at = $2,
+          ended_at = now(), updated_at = now() WHERE id = $1`,
+          [row.id, finishedAt]
+        );
+      } else {
+        if (matches) return "UNCHANGED";
+        if (row.canvas_submission_id !== null) return "CONFLICT";
+        await client.query(
+          `UPDATE seb_exam_sessions SET canvas_submission_id = $2, canvas_attempt = $3,
+          updated_at = now() WHERE id = $1`,
+          [row.id, input.submissionId, input.attempt]
+        );
+      }
+      await client.query(
+        `INSERT INTO seb_exam_session_events (exam_session_id, event_type, reason)
+        VALUES ($1, $2, $3)`,
+        [
+          row.id,
+          finishedAt ? "SESSION_COMPLETED" : "CANVAS_ATTEMPT_BOUND",
+          JSON.stringify({
+            submissionId: input.submissionId,
+            attempt: input.attempt,
+            finishedAt: finishedAt?.toISOString()
+          })
+        ]
+      );
+      return "APPLIED";
     });
   }
 

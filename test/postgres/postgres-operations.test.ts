@@ -73,12 +73,13 @@ describe("PostgreSQL schema operations", () => {
     );
   });
 
-  it("upgrades a populated schema 6 to schema 10 without changing existing data", async () => {
+  it("upgrades a populated schema 6 to schema 11 without changing existing data", async () => {
     const upgrade = await createPostgresTestDatabase();
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "008_native_application_profiles.sql"));
     rmSync(join(directory, "009_seb_exam_sessions.sql"));
     rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
+    rmSync(join(directory, "011_seb_exam_attempts.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       const repositories = createPostgresRepositories(upgrade.database);
@@ -105,6 +106,7 @@ describe("PostgreSQL schema operations", () => {
     rmSync(join(directory, "008_native_application_profiles.sql"));
     rmSync(join(directory, "009_seb_exam_sessions.sql"));
     rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
+    rmSync(join(directory, "011_seb_exam_attempts.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       // Ledger-only fixture: this does not exercise the external Google Docs migration SQL.
@@ -127,6 +129,7 @@ describe("PostgreSQL schema operations", () => {
     rmSync(join(directory, "008_native_application_profiles.sql"));
     rmSync(join(directory, "009_seb_exam_sessions.sql"));
     rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
+    rmSync(join(directory, "011_seb_exam_attempts.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       await upgrade.database.query(
@@ -147,6 +150,7 @@ describe("PostgreSQL schema operations", () => {
     const upgrade = await createPostgresTestDatabase();
     const directory = copyMigrationDirectory();
     rmSync(join(directory, "010_seb_exam_ip_authorization.sql"));
+    rmSync(join(directory, "011_seb_exam_attempts.sql"));
     try {
       await runMigrations(upgrade.database, directory);
       await upgrade.database.query(`INSERT INTO seb_exam_sessions

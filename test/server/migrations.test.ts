@@ -53,9 +53,9 @@ describe("PostgreSQL migrations", () => {
   });
 
   it("declares the current schema including scalable administrator resources", () => {
-    expect(EXPECTED_SCHEMA_VERSION).toBe(10);
+    expect(EXPECTED_SCHEMA_VERSION).toBe(11);
     const migrations = discoverMigrations();
-    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10]);
+    expect(migrations.map((migration) => migration.version)).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 10, 11]);
     expect(migrations.find((migration) => migration.version === 6)?.sql).toContain("admin_account_settings");
     expect(migrations.find((migration) => migration.version === 6)?.sql).toContain(
       "admin_course_connections_root_term_concluded_name_idx"

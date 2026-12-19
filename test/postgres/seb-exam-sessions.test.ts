@@ -46,6 +46,29 @@ async function events(id: string): Promise<string[]> {
 }
 
 describe("Exclusive SEB exam sessions in PostgreSQL", () => {
+  it("binds one attempt and completes it exactly once under concurrency", async () => {
+    const value = input();
+    const id = await reserve(value);
+    const binding = { ...value, sessionId: id, submissionId: "12345", attempt: 2 };
+    expect(await store.bindAttempt(binding)).toBe("CONFLICT");
+    await store.activate(value, "STRICT", id);
+    expect(await store.bindAttempt(binding)).toBe("APPLIED");
+    expect(await store.bindAttempt(binding)).toBe("UNCHANGED");
+    expect(await store.bindAttempt({ ...binding, attempt: 3 })).toBe("CONFLICT");
+    const started = (await store.findActive(value))!.started_at!;
+    expect(await store.completeAttempt(binding, new Date(started.getTime() - 1000))).toBe("CONFLICT");
+    const finished = new Date();
+    expect(await store.completeAttempt({ ...binding, attempt: 1 }, finished)).toBe("CONFLICT");
+    expect(await store.completeAttempt({ ...binding, canvasIssuer: "https://other.example.edu" }, finished)).toBe(
+      "CONFLICT"
+    );
+    expect(
+      (await Promise.all([store.completeAttempt(binding, finished), store.completeAttempt(binding, finished)])).sort()
+    ).toEqual(["APPLIED", "UNCHANGED"]);
+    expect(await store.findActive(value)).toBeNull();
+    expect(await store.validateExisting(value, "STRICT", id)).toMatchObject({ allowed: false });
+    expect((await events(id)).filter((event) => event === "SESSION_COMPLETED")).toHaveLength(1);
+  });
   it("authorizes a new anchor without replacing the credential or historical IP", async () => {
     const value = input();
     const id = await reserve(value);
