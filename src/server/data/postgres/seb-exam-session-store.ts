@@ -320,6 +320,43 @@ export class PostgresSebExamSessionStore {
     });
   }
 
+  async release(
+    input: SebExamSessionKey & { sessionId: string; authorizedBy: string; reason: string }
+  ): Promise<boolean> {
+    if (
+      !input.authorizedBy.trim() ||
+      input.authorizedBy.length > 256 ||
+      !input.reason.trim() ||
+      input.reason.length > 1024
+    )
+      throw new Error("Invalid release authorization");
+    return this.database.withTransaction(async (client) => {
+      const rows = await queryRows<{ id: string }>(
+        client,
+        `UPDATE seb_exam_sessions SET status = 'RELEASED', ended_at = now(), updated_at = now(),
+          released_by = $6, release_reason = $7
+         WHERE id = $1 AND canvas_issuer = $2 AND canvas_user_id = $3 AND course_id = $4
+           AND content_id = $5 AND status IN (${ACTIVE_STATES}) RETURNING id`,
+        [
+          input.sessionId,
+          input.canvasIssuer,
+          input.canvasUserId,
+          input.courseId,
+          input.contentId,
+          input.authorizedBy.trim(),
+          input.reason.trim()
+        ]
+      );
+      if (!rows.length) return false;
+      await client.query(
+        `INSERT INTO seb_exam_session_events (exam_session_id, event_type, authorized_by, reason)
+        VALUES ($1, 'SESSION_RELEASED', $2, $3)`,
+        [input.sessionId, input.authorizedBy.trim(), input.reason.trim()]
+      );
+      return true;
+    });
+  }
+
   // Internal operation only: caller must authenticate and authorize the supervisor.
   async authorizeIpChange(input: SebExamIpAuthorization): Promise<SebExamIpAuthorizationResult> {
     if (

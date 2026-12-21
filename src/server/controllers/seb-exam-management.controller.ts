@@ -144,4 +144,44 @@ export class SebExamManagementController {
     if (result === "STALE_AUTHORIZATION") return apiError(409, "Authorization changed; refresh the reservation");
     return { result };
   }
+  @Post("/sessions/:sessionId/release")
+  async release(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param("courseId") courseId: string,
+    @Param("contentId") contentId: string,
+    @Param("sessionId") sessionId: string,
+    @Body() body: unknown
+  ) {
+    setSecretResponseHeaders(response);
+    const scope = await this.scope(request, courseId, contentId, true);
+    const input = body as { reason?: unknown; identityVerified?: unknown; riskAcknowledged?: unknown } | null;
+    if (
+      !UUID.test(sessionId) ||
+      !input ||
+      typeof input.reason !== "string" ||
+      !input.reason.trim() ||
+      input.reason.length > 1024 ||
+      input.identityVerified !== true ||
+      input.riskAcknowledged !== true
+    )
+      return apiError(400, "Invalid release request");
+    const rows = await queryRows<{ canvas_user_id: string }>(
+      this.database,
+      `SELECT canvas_user_id FROM seb_exam_sessions WHERE canvas_issuer=$1 AND course_id=$2 AND content_id=$3 AND id=$4::uuid`,
+      [...scope.values, sessionId]
+    );
+    if (!rows[0]) return apiError(404, "Reservation not found");
+    const released = await this.sessions.release({
+      canvasIssuer: scope.principal.issuer,
+      canvasUserId: rows[0].canvas_user_id,
+      courseId,
+      contentId: scope.canonical,
+      sessionId,
+      authorizedBy: scope.principal.canvasUserId,
+      reason: input.reason
+    });
+    if (!released) return apiError(409, "Reservation is no longer active");
+    return { result: "RELEASED" };
+  }
 }

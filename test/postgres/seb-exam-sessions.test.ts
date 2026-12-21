@@ -306,7 +306,10 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
   it("rejects a released session and permits a new reservation", async () => {
     const value = input();
     const id = await reserve(value);
-    await db.database.query("UPDATE seb_exam_sessions SET status = 'RELEASED', ended_at = now() WHERE id = $1", [id]);
+    const release = { ...value, sessionId: id, authorizedBy: "42", reason: "Verified identity" };
+    expect(await store.release({ ...release, courseId: "other" })).toBe(false);
+    expect((await Promise.all([store.release(release), store.release(release)])).sort()).toEqual([false, true]);
+    expect(await events(id)).toEqual(["SESSION_RESERVED", "SESSION_RELEASED"]);
     expect(await store.validateExisting(value, "STRICT", id)).toEqual({ allowed: false, reason: "SESSION_NOT_FOUND" });
     expect(await reserve({ ...value, sessionTokenHash: "b".repeat(64) })).not.toBe(id);
   });

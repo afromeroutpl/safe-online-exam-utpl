@@ -199,6 +199,12 @@ export class SebExamSessionService {
     return this.store.authorizeIpChange(input);
   }
 
+  async release(
+    input: SebExamSessionKey & { sessionId: string; authorizedBy: string; reason: string }
+  ): Promise<boolean> {
+    return this.store.release(input);
+  }
+
   async markDisconnected(timeoutSeconds: number): Promise<number> {
     return this.store.markDisconnected(timeoutSeconds);
   }

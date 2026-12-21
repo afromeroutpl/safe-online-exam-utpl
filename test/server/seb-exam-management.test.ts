@@ -18,21 +18,22 @@ function setup() {
     value: { security: { sessionSecret: "test-session-secret" }, seb: { examSession: flags } }
   } as any;
   const assessments = {
-    getAssessmentRecord: vi
-      .fn()
-      .mockResolvedValue({
-        id: content,
-        courseId: course,
-        contentType: "CLASSIC_QUIZ",
-        canvas: { id: "202", quizId: "202" }
-      })
+    getAssessmentRecord: vi.fn().mockResolvedValue({
+      id: content,
+      courseId: course,
+      contentType: "CLASSIC_QUIZ",
+      canvas: { id: "202", quizId: "202" }
+    })
   };
   const canvas = {
     getAdminCourse: vi.fn().mockResolvedValue({ id: course, accountId: "7", rootAccountId: "7" }),
     getAdminPermissions: vi.fn().mockResolvedValue({ manage_course_content_edit: true })
   };
   const database = { query: vi.fn().mockResolvedValue({ rows: [] }) };
-  const sessions = { authorizeIpChange: vi.fn().mockResolvedValue("AUTHORIZED") };
+  const sessions = {
+    authorizeIpChange: vi.fn().mockResolvedValue("AUTHORIZED"),
+    release: vi.fn().mockResolvedValue(true)
+  };
   const controller = new SebExamManagementController(
     config,
     database as any,
@@ -205,5 +206,42 @@ describe("exclusive exam management authorization", () => {
       sessions: rows.slice(0, 50),
       nextCursor: "49"
     });
+  });
+});
+
+describe("administrative release", () => {
+  const releaseBody = { reason: "Verified identity", identityVerified: true, riskAcknowledged: true };
+  it.each(["Administrator", "Instructor"])("allows scoped release for %s", async (role) => {
+    const s = setup();
+    s.database.query.mockResolvedValue({ rows: [{ canvas_user_id: "99" }] });
+    await expect(
+      s.controller.release(s.request(role), s.response, course, content, sessionId, releaseBody)
+    ).resolves.toEqual({ result: "RELEASED" });
+    expect(s.sessions.release).toHaveBeenCalledWith({
+      canvasIssuer: issuer,
+      canvasUserId: "99",
+      courseId: course,
+      contentId: content,
+      sessionId,
+      authorizedBy: "42",
+      reason: releaseBody.reason
+    });
+  });
+  it("requires risk acknowledgment", async () => {
+    const s = setup();
+    await expect(
+      s.controller.release(s.request(), s.response, course, content, sessionId, {
+        ...releaseBody,
+        riskAcknowledged: false
+      })
+    ).rejects.toMatchObject({ status: 400 });
+    expect(s.sessions.release).not.toHaveBeenCalled();
+  });
+  it("rejects missing action token", async () => {
+    const s = setup();
+    await expect(
+      s.controller.release(s.request("Instructor", false), s.response, course, content, sessionId, releaseBody)
+    ).rejects.toMatchObject({ status: 403 });
+    expect(s.sessions.release).not.toHaveBeenCalled();
   });
 });

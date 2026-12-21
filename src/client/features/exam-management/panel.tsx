@@ -62,6 +62,8 @@ function Reservations({ base, authToken }: { base: string; authToken?: string })
   const [chosen, setChosen] = useState<AuditEvent | null>(null);
   const [reason, setReason] = useState("");
   const [verified, setVerified] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const [risk, setRisk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function run(task: () => Promise<void>) {
@@ -84,6 +86,7 @@ function Reservations({ base, authToken }: { base: string; authToken?: string })
     setCursor(result.nextCursor || null);
     setSelected(null);
     setChosen(null);
+    setReleasing(false);
     setEvents([]);
   }
   async function history(row: Reservation, before?: string) {
@@ -91,6 +94,7 @@ function Reservations({ base, authToken }: { base: string; authToken?: string })
       `${base}/sessions/${row.id}/events${before ? `?before=${encodeURIComponent(before)}` : ""}`
     );
     setSelected(row);
+    setReleasing(false);
     setEvents(result.events || []);
     setEventCursor(result.nextCursor || null);
     setChosen(null);
@@ -166,6 +170,7 @@ function Reservations({ base, authToken }: { base: string; authToken?: string })
                     className="button"
                     disabled={busy}
                     onClick={() => {
+                      setReleasing(false);
                       setChosen(event);
                       setReason("");
                       setVerified(false);
@@ -180,6 +185,70 @@ function Reservations({ base, authToken }: { base: string; authToken?: string })
             <button className="button" disabled={busy} onClick={() => void run(() => history(selected, eventCursor))}>
               Eventos anteriores
             </button>
+          )}
+          {["PENDING", "ACTIVE", "DISCONNECTED"].includes(selected.status) && !releasing && (
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() => {
+                setChosen(null);
+                setReason("");
+                setVerified(false);
+                setRisk(false);
+                setReleasing(true);
+              }}
+            >
+              Liberar reserva
+            </button>
+          )}
+          {releasing && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!verified || !risk || !reason.trim()) return;
+                void run(async () => {
+                  await requestJson(`${base}/sessions/${selected.id}/release`, {
+                    method: "POST",
+                    headers: { "content-type": "application/json", ...actionHeaders(authToken) },
+                    body: JSON.stringify({ reason, identityVerified: verified, riskAcknowledged: risk })
+                  });
+                  await load();
+                  setMessage("Reserva liberada. No se han cerrado las sesiones existentes de Canvas.");
+                });
+              }}
+            >
+              <h3>Liberación excepcional</h3>
+              <p>Esta acción permite una nueva reserva y no cierra sesiones de Canvas ya abiertas.</p>
+              <label>
+                Motivo{" "}
+                <textarea
+                  required
+                  maxLength={1024}
+                  value={reason}
+                  disabled={busy}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={verified}
+                  disabled={busy}
+                  onChange={(e) => setVerified(e.target.checked)}
+                />{" "}
+                He verificado la identidad del estudiante.
+              </label>
+              <label>
+                <input type="checkbox" checked={risk} disabled={busy} onChange={(e) => setRisk(e.target.checked)} />{" "}
+                Comprendo el riesgo de sesiones simultáneas en Canvas.
+              </label>
+              <button type="submit" className="button" disabled={busy || !verified || !risk || !reason.trim()}>
+                Confirmar liberación
+              </button>
+              <button type="button" className="button" disabled={busy} onClick={() => setReleasing(false)}>
+                Cancelar
+              </button>
+            </form>
           )}
           {chosen && (
             <form
