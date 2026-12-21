@@ -276,20 +276,29 @@ export class PostgresSebExamSessionStore {
       }
 
       const activate = operation === "activate";
+      const requiresActivation =
+        activate && (current.status !== "ACTIVE" || current.started_at === null || current.disconnected_at !== null);
+      const requiresUpdate = !current.same_last_ip || requiresActivation;
 
-      await client.query(
-        `UPDATE seb_exam_sessions
-         SET last_ip_address = $2::inet,
-             ip_change_count = ip_change_count +
-               CASE WHEN last_ip_address <> $2::inet THEN 1 ELSE 0 END,
-             last_heartbeat_at = CASE WHEN $3::boolean OR status = 'PENDING' THEN now() ELSE last_heartbeat_at END,
-             status = CASE WHEN $3::boolean THEN 'ACTIVE' ELSE status END,
-             started_at = CASE WHEN $3::boolean THEN COALESCE(started_at, now()) ELSE started_at END,
-             disconnected_at = CASE WHEN $3::boolean THEN NULL ELSE disconnected_at END,
-             updated_at = now()
-         WHERE id = $1`,
-        [current.id, input.ipAddress, activate]
-      );
+      if (requiresUpdate) {
+        await client.query(
+          `UPDATE seb_exam_sessions
+          SET last_ip_address = $2::inet,
+              ip_change_count = ip_change_count +
+                CASE WHEN last_ip_address <> $2::inet THEN 1 ELSE 0 END,
+              last_heartbeat_at = CASE
+                WHEN $3::boolean THEN now()
+                ELSE last_heartbeat_at
+              END,
+              status = CASE WHEN $3::boolean THEN 'ACTIVE' ELSE status END,
+              started_at = CASE WHEN $3::boolean THEN COALESCE(started_at, now()) ELSE started_at END,
+              disconnected_at = CASE WHEN $3::boolean THEN NULL ELSE disconnected_at END,
+              updated_at = now()
+          WHERE id = $1`,
+          [current.id, input.ipAddress, requiresActivation]
+        );
+      }
+
       if (activate && current.status !== "ACTIVE") {
         await client.query(
           `INSERT INTO seb_exam_session_events (exam_session_id, event_type, ip_address, user_agent) VALUES ($1, $2, $3::inet, $4)`,

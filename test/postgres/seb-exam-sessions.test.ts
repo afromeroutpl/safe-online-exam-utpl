@@ -367,4 +367,85 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
     expect(active).not.toBeNull();
     expect((await events(active!.id)).filter((event) => event === "DUPLICATE_SESSION_DENIED")).toHaveLength(7);
   });
+  it("does not rewrite an unchanged pending session", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    const before = await db.database.query<{ version: string }>(
+      "SELECT xmin::text AS version FROM seb_exam_sessions WHERE id = $1",
+      [id]
+    );
+
+    expect(await store.reserve(value, "STRICT")).toMatchObject({
+      allowed: true,
+      sessionId: id,
+      resumed: true
+    });
+
+    expect(await store.validateExisting(value, "STRICT", id)).toMatchObject({
+      allowed: true
+    });
+
+    const after = await db.database.query<{ version: string }>(
+      "SELECT xmin::text AS version FROM seb_exam_sessions WHERE id = $1",
+      [id]
+    );
+
+    expect(after.rows[0].version).toBe(before.rows[0].version);
+    expect(await events(id)).toEqual(["SESSION_RESERVED"]);
+  });
+  it("does not rewrite an unchanged active session", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    await store.activate(value, "STRICT", id);
+
+    const before = await db.database.query<{ version: string }>(
+      "SELECT xmin::text AS version FROM seb_exam_sessions WHERE id = $1",
+      [id]
+    );
+
+    for (let i = 0; i < 10; i++) {
+      expect(await store.validateExisting(value, "STRICT", id)).toMatchObject({
+        allowed: true
+      });
+
+      expect(await store.activate(value, "STRICT", id)).toMatchObject({
+        allowed: true
+      });
+    }
+
+    const after = await db.database.query<{ version: string }>(
+      "SELECT xmin::text AS version FROM seb_exam_sessions WHERE id = $1",
+      [id]
+    );
+
+    expect(after.rows[0].version).toBe(before.rows[0].version);
+
+    expect(await events(id)).toEqual(["SESSION_RESERVED", "SESSION_ACTIVATED"]);
+  });
+  it("preserves the row version during concurrent unchanged validations", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    await store.activate(value, "STRICT", id);
+
+    const before = await db.database.query<{ version: string }>(
+      "SELECT xmin::text AS version FROM seb_exam_sessions WHERE id = $1",
+      [id]
+    );
+
+    const results = await Promise.all(Array.from({ length: 50 }, () => store.validateExisting(value, "STRICT", id)));
+
+    expect(results.every((result) => result.allowed)).toBe(true);
+
+    const after = await db.database.query<{ version: string }>(
+      "SELECT xmin::text AS version FROM seb_exam_sessions WHERE id = $1",
+      [id]
+    );
+
+    expect(after.rows[0].version).toBe(before.rows[0].version);
+
+    expect(await events(id)).toEqual(["SESSION_RESERVED", "SESSION_ACTIVATED"]);
+  });
 });
