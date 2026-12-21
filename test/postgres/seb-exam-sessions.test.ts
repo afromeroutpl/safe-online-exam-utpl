@@ -448,4 +448,140 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
 
     expect(await events(id)).toEqual(["SESSION_RESERVED", "SESSION_ACTIVATED"]);
   });
+  it("rejects the old session after concurrent administrative release", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    await store.activate(value, "STRICT", id);
+
+    const release = {
+      ...value,
+      sessionId: id,
+      authorizedBy: "supervisor-1",
+      reason: "Verified administrative release"
+    };
+
+    const [released, validations] = await Promise.all([
+      store.release(release),
+      Promise.all(Array.from({ length: 20 }, () => store.validateExisting(value, "STRICT", id)))
+    ]);
+
+    expect(released).toBe(true);
+    expect(validations).toHaveLength(20);
+
+    expect(await store.findActive(value)).toBeNull();
+
+    expect(await store.validateExisting(value, "STRICT", id)).toEqual({
+      allowed: false,
+      reason: "SESSION_NOT_FOUND"
+    });
+
+    expect(await store.activate(value, "STRICT", id)).toEqual({
+      allowed: false,
+      reason: "SESSION_NOT_FOUND"
+    });
+
+    expect((await events(id)).filter((event) => event === "SESSION_RELEASED")).toHaveLength(1);
+  });
+  it("enforces the new authorized IP after concurrent validations", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    await store.activate(value, "STRICT", id);
+
+    const newIp = "198.51.100.10";
+
+    const authorization = {
+      ...value,
+      sessionId: id,
+      expectedAuthorizedIp: value.ipAddress,
+      newIp,
+      authorizedBy: "supervisor-1",
+      reason: "Verified network change"
+    };
+
+    const [authorized, validations] = await Promise.all([
+      store.authorizeIpChange(authorization),
+      Promise.all(Array.from({ length: 20 }, () => store.validateExisting(value, "STRICT", id)))
+    ]);
+
+    expect(authorized).toBe("AUTHORIZED");
+    expect(validations).toHaveLength(20);
+
+    expect(await store.validateExisting(value, "STRICT", id)).toEqual({
+      allowed: false,
+      reason: "IP_CHANGE"
+    });
+
+    expect(await store.validateExisting({ ...value, ipAddress: newIp }, "STRICT", id)).toMatchObject({
+      allowed: true,
+      sessionId: id
+    });
+
+    expect(
+      await store.validateExisting(
+        {
+          ...value,
+          ipAddress: newIp,
+          sessionTokenHash: "b".repeat(64)
+        },
+        "STRICT",
+        id
+      )
+    ).toEqual({
+      allowed: false,
+      reason: "DUPLICATE_SESSION"
+    });
+
+    expect(await store.findActive(value)).toMatchObject({
+      status: "ACTIVE",
+      initial_ip_address: value.ipAddress,
+      authorized_ip_address: newIp,
+      last_ip_address: newIp,
+      session_token_hash: value.sessionTokenHash
+    });
+
+    expect((await events(id)).filter((event) => event === "IP_CHANGE_AUTHORIZED")).toHaveLength(1);
+  });
+  it("prevents reactivation after concurrent exam completion", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    await store.activate(value, "STRICT", id);
+
+    const binding = {
+      ...value,
+      sessionId: id,
+      submissionId: "12345",
+      attempt: 1
+    };
+
+    expect(await store.bindAttempt(binding)).toBe("APPLIED");
+
+    const finished = new Date();
+
+    const [completed, validations] = await Promise.all([
+      store.completeAttempt(binding, finished),
+      Promise.all(Array.from({ length: 20 }, () => store.validateExisting(value, "STRICT", id)))
+    ]);
+
+    expect(completed).toBe("APPLIED");
+    expect(validations).toHaveLength(20);
+
+    expect(await store.findActive(value)).toBeNull();
+
+    expect(await store.validateExisting(value, "STRICT", id)).toEqual({
+      allowed: false,
+      reason: "SESSION_NOT_FOUND"
+    });
+
+    expect(await store.activate(value, "STRICT", id)).toEqual({
+      allowed: false,
+      reason: "SESSION_NOT_FOUND"
+    });
+
+    expect(await store.completeAttempt(binding, finished)).toBe("UNCHANGED");
+
+    expect((await events(id)).filter((event) => event === "SESSION_COMPLETED")).toHaveLength(1);
+  });
 });
