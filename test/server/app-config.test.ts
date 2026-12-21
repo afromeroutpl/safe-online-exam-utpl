@@ -664,18 +664,14 @@ describe("AppConfig", () => {
       instructorManagementEnabled: false,
       ipPolicy: "STRICT",
       ipV4PrefixLength: 24,
-      ipV6PrefixLength: 64,
-      heartbeatSeconds: 30,
-      timeoutSeconds: 300
+      ipV6PrefixLength: 64
     });
   });
 
   it("supports explicit exclusive exam session settings", () => {
     const config = loadConfigFromEnv({
       SEB_SINGLE_EXAM_SESSION_ENABLED: "true",
-      SEB_EXAM_IP_POLICY: "AUDIT",
-      SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "20",
-      SEB_EXAM_SESSION_TIMEOUT_SECONDS: "180"
+      SEB_EXAM_IP_POLICY: "AUDIT"
     });
 
     expect(config.seb.examSession).toEqual({
@@ -684,9 +680,7 @@ describe("AppConfig", () => {
       instructorManagementEnabled: false,
       ipPolicy: "AUDIT",
       ipV4PrefixLength: 24,
-      ipV6PrefixLength: 64,
-      heartbeatSeconds: 20,
-      timeoutSeconds: 180
+      ipV6PrefixLength: 64
     });
   });
 
@@ -702,18 +696,6 @@ describe("AppConfig", () => {
         SEB_EXAM_IP_POLICY: "invalid"
       })
     ).toThrow("SEB_EXAM_IP_POLICY");
-
-    expect(() =>
-      loadConfigFromEnv({
-        SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "0"
-      })
-    ).toThrow("SEB_EXAM_SESSION_HEARTBEAT_SECONDS");
-
-    expect(() =>
-      loadConfigFromEnv({
-        SEB_EXAM_SESSION_TIMEOUT_SECONDS: "invalid"
-      })
-    ).toThrow("SEB_EXAM_SESSION_TIMEOUT_SECONDS");
   });
 
   it("supports all four exam IP policies", () => {
@@ -744,16 +726,14 @@ describe("AppConfig", () => {
     expect(() => loadConfigFromEnv({ [name]: value })).toThrow(name);
   });
 
-  it("requires a timeout of at least three heartbeat intervals", () => {
-    const env = {
-      SEB_SINGLE_EXAM_SESSION_ENABLED: "true",
-      SEB_EXAM_SESSION_HEARTBEAT_SECONDS: "60",
-      SEB_EXAM_SESSION_TIMEOUT_SECONDS: "120"
-    };
+  it("does not configure periodic heartbeat or inactivity timeout", () => {
+    const config = loadConfigFromEnv({
+      SEB_SINGLE_EXAM_SESSION_ENABLED: "true"
+    });
 
-    expect(validateRuntimeConfig(loadConfigFromEnv(env), env)).toContain(
-      "SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
-    );
+    expect(config.seb.examSession.enabled).toBe(true);
+    expect(config.seb.examSession).not.toHaveProperty("heartbeatSeconds");
+    expect(config.seb.examSession).not.toHaveProperty("timeoutSeconds");
   });
 });
 

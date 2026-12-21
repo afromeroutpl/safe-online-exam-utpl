@@ -114,18 +114,10 @@ export class PostgresSebExamSessionStore {
     return this.authorize(input, ipPolicy, "activate", sessionId);
   }
 
-  async heartbeat(
-    input: SebExamSessionReservation,
-    ipPolicy: SebExamIpPolicy,
-    sessionId: string
-  ): Promise<SebExamSessionResult> {
-    return this.authorize(input, ipPolicy, "heartbeat", sessionId);
-  }
-
   private async authorize(
     input: SebExamSessionReservation,
     ipPolicy: SebExamIpPolicy,
-    operation: "reserve" | "validate" | "activate" | "heartbeat",
+    operation: "reserve" | "validate" | "activate",
     expectedId?: string
   ): Promise<SebExamSessionResult> {
     if (operation !== "reserve" && !expectedId) {
@@ -283,10 +275,8 @@ export class PostgresSebExamSessionStore {
         );
       }
 
-      if (operation === "heartbeat" && current.status === "PENDING") {
-        return { allowed: false, reason: "SESSION_NOT_FOUND" };
-      }
-      const activate = operation === "activate" || operation === "heartbeat";
+      const activate = operation === "activate";
+
       await client.query(
         `UPDATE seb_exam_sessions
          SET last_ip_address = $2::inet,
@@ -520,38 +510,5 @@ export class PostgresSebExamSessionStore {
     );
 
     return rows[0] ?? null;
-  }
-
-  async markDisconnected(timeoutSeconds: number): Promise<number> {
-    if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds <= 0) {
-      throw new Error("Invalid exam session timeout");
-    }
-
-    return this.database.withTransaction(async (client) => {
-      const rows = await queryRows<{ id: string }>(
-        client,
-        `UPDATE seb_exam_sessions
-         SET status = 'DISCONNECTED',
-             disconnected_at = now(),
-             updated_at = now()
-         WHERE status = 'ACTIVE'
-           AND last_heartbeat_at <=
-             now() - ($1::integer * interval '1 second')
-         RETURNING id`,
-        [timeoutSeconds]
-      );
-
-      for (const row of rows) {
-        await client.query(
-          `INSERT INTO seb_exam_session_events (
-             exam_session_id, event_type
-           )
-           VALUES ($1, 'SESSION_DISCONNECTED')`,
-          [row.id]
-        );
-      }
-
-      return rows.length;
-    });
   }
 }

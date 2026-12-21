@@ -96,8 +96,6 @@ export interface AppConfigSnapshot {
       ipPolicy: "OFF" | "AUDIT" | "STRICT" | "SUBNET";
       ipV4PrefixLength: number;
       ipV6PrefixLength: number;
-      heartbeatSeconds: number;
-      timeoutSeconds: number;
     };
     nativeApplicationPilotCourses?: readonly string[];
     defaultQuitPassword?: string;
@@ -289,20 +287,6 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
           1,
           128,
           "SEB_EXAM_IP_V6_PREFIX_LENGTH"
-        ),
-        heartbeatSeconds: parseSebExamSessionSeconds(
-          env.SEB_EXAM_SESSION_HEARTBEAT_SECONDS,
-          30,
-          10,
-          120,
-          "SEB_EXAM_SESSION_HEARTBEAT_SECONDS"
-        ),
-        timeoutSeconds: parseSebExamSessionSeconds(
-          env.SEB_EXAM_SESSION_TIMEOUT_SECONDS,
-          300,
-          60,
-          3600,
-          "SEB_EXAM_SESSION_TIMEOUT_SECONDS"
         )
       },
       nativeApplicationPilotCourses: nativeApplicationPilotCourses(env.SEB_NATIVE_APPLICATION_PILOT_COURSE_IDS),
@@ -328,9 +312,6 @@ export function loadConfigFromEnv(env: NodeJS.ProcessEnv): AppConfigSnapshot {
 export function validateRuntimeConfig(snapshot: AppConfigSnapshot, env: NodeJS.ProcessEnv): string[] {
   const cloudRunRuntime = isCloudRunRuntime(env);
   const errors: string[] = [];
-  if (snapshot.seb.examSession.timeoutSeconds < snapshot.seb.examSession.heartbeatSeconds * 3) {
-    errors.push("SEB_EXAM_SESSION_TIMEOUT_SECONDS must be at least three times SEB_EXAM_SESSION_HEARTBEAT_SECONDS");
-  }
   const schemaCompatibilityProfile = snapshot.database.schemaCompatibilityProfile;
   if (env.SEB_CONFIG_GRANT_REUSE_ENABLED !== undefined && !isBooleanSetting(env.SEB_CONFIG_GRANT_REUSE_ENABLED)) {
     errors.push("SEB_CONFIG_GRANT_REUSE_ENABLED must be a boolean in configuration");

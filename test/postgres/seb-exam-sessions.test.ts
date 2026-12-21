@@ -163,13 +163,12 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
     });
     expect(await events(id)).toEqual(["SESSION_RESERVED", "DUPLICATE_SESSION_DENIED"]);
   });
-  it("never creates a reservation through validation, activation or heartbeat", async () => {
+  it("never creates a reservation through validation or activation", async () => {
     const value = input();
     const id = randomUUID();
     for (const result of [
       await store.validateExisting(value, "STRICT", id),
-      await store.activate(value, "STRICT", id),
-      await store.heartbeat(value, "STRICT", id)
+      await store.activate(value, "STRICT", id)
     ]) {
       expect(result).toEqual({ allowed: false, reason: "SESSION_NOT_FOUND" });
     }
@@ -266,43 +265,85 @@ describe("Exclusive SEB exam sessions in PostgreSQL", () => {
       reason: "IP_CHANGE"
     });
   });
-  it("activates, refreshes heartbeat, disconnects and reconnects without releasing exclusivity", async () => {
+
+  it("preserves exclusive session after prolonged inactivity without heartbeat", async () => {
     const value = input();
     const id = await reserve(value);
-    expect(await store.heartbeat(value, "STRICT", id)).toMatchObject({ allowed: false });
-    expect(await store.activate(value, "STRICT", id)).toMatchObject({ allowed: true });
+
+    expect(await store.activate(value, "STRICT", id)).toMatchObject({
+      allowed: true
+    });
+
     const active = await store.findActive(value);
-    expect(active).toMatchObject({ status: "ACTIVE", started_at: expect.any(Date) });
+
+    expect(active).toMatchObject({
+      status: "ACTIVE",
+      started_at: expect.any(Date)
+    });
+
     await db.database.query(
-      "UPDATE seb_exam_sessions SET last_heartbeat_at = now() - interval '10 minutes' WHERE id = $1",
+      "UPDATE seb_exam_sessions SET last_heartbeat_at = now() - interval '3 hours' WHERE id = $1",
       [id]
     );
-    expect(await store.heartbeat(value, "STRICT", id)).toMatchObject({ allowed: true });
-    expect((await store.findActive(value))!.last_heartbeat_at.getTime()).toBeGreaterThan(Date.now() - 300_000);
-    await db.database.query(
-      "UPDATE seb_exam_sessions SET last_heartbeat_at = now() - interval '10 minutes' WHERE id = $1",
-      [id]
-    );
-    expect(await store.markDisconnected(300)).toBeGreaterThanOrEqual(1);
-    expect(await store.findActive(value)).toMatchObject({ status: "DISCONNECTED" });
+
+    expect(await store.findActive(value)).toMatchObject({
+      status: "ACTIVE"
+    });
+
     expect(await store.reserve({ ...value, sessionTokenHash: "b".repeat(64) }, "STRICT")).toMatchObject({
       allowed: false,
       reason: "DUPLICATE_SESSION"
     });
-    expect(await store.heartbeat(value, "STRICT", id)).toMatchObject({ allowed: true });
+
+    expect(await store.validateExisting(value, "STRICT", id)).toMatchObject({
+      allowed: true
+    });
+
+    expect(await store.findActive(value)).toMatchObject({
+      status: "ACTIVE",
+      started_at: active!.started_at
+    });
+
+    expect(await events(id)).toEqual(["SESSION_RESERVED", "SESSION_ACTIVATED", "DUPLICATE_SESSION_DENIED"]);
+  });
+  it("reactivates a legacy disconnected session without releasing exclusivity", async () => {
+    const value = input();
+    const id = await reserve(value);
+
+    expect(await store.activate(value, "STRICT", id)).toMatchObject({
+      allowed: true
+    });
+
+    const active = await store.findActive(value);
+
+    await db.database.query(
+      "UPDATE seb_exam_sessions SET status = 'DISCONNECTED', disconnected_at = now() WHERE id = $1",
+      [id]
+    );
+
+    expect(await store.reserve({ ...value, sessionTokenHash: "b".repeat(64) }, "STRICT")).toMatchObject({
+      allowed: false,
+      reason: "DUPLICATE_SESSION"
+    });
+
+    expect(await store.activate(value, "STRICT", id)).toMatchObject({
+      allowed: true
+    });
+
     expect(await store.findActive(value)).toMatchObject({
       status: "ACTIVE",
       started_at: active!.started_at,
       disconnected_at: null
     });
+
     expect(await events(id)).toEqual([
       "SESSION_RESERVED",
       "SESSION_ACTIVATED",
-      "SESSION_DISCONNECTED",
       "DUPLICATE_SESSION_DENIED",
       "SESSION_RECONNECTED"
     ]);
   });
+
   it("rejects a released session and permits a new reservation", async () => {
     const value = input();
     const id = await reserve(value);

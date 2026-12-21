@@ -167,16 +167,6 @@ export class SebExamSessionService {
     return this.store.activate(this.reservation(request, key, credential, ipPolicy), ipPolicy, sessionId);
   }
 
-  async heartbeat(
-    request: Request,
-    key: SebExamSessionKey,
-    credential: string,
-    ipPolicy: SebExamIpPolicy,
-    sessionId: string
-  ): Promise<SebExamSessionResult> {
-    return this.store.heartbeat(this.reservation(request, key, credential, ipPolicy), ipPolicy, sessionId);
-  }
-
   private reservation(request: Request, key: SebExamSessionKey, credential: string, ipPolicy: SebExamIpPolicy) {
     if (!key.canvasIssuer || !key.canvasUserId || !key.courseId || !key.contentId) {
       throw new Error("Invalid SEB exam session identity");
@@ -203,9 +193,5 @@ export class SebExamSessionService {
     input: SebExamSessionKey & { sessionId: string; authorizedBy: string; reason: string }
   ): Promise<boolean> {
     return this.store.release(input);
-  }
-
-  async markDisconnected(timeoutSeconds: number): Promise<number> {
-    return this.store.markDisconnected(timeoutSeconds);
   }
 }
