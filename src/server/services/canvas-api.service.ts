@@ -1,3 +1,4 @@
+import { parseClassicQuizAttempt } from "./canvas-exam-attempt.js";
 import { diagnosticSpan } from "../diagnostics/tracing.js";
 import { diagnostics } from "../diagnostics/runtime.js";
 import { createHash } from "node:crypto";
@@ -458,6 +459,13 @@ export class CanvasApiService {
       if (next) next();
       else this.learnerReadActive -= 1;
     }
+  }
+
+  // Learner-scoped read only; never fall back to administrator credentials.
+  async getClassicQuizAttempt(courseId: string, quizId: string, userId: string) {
+    const url = `${this.classicQuizUrl(courseId, quizId)}/submission`;
+    const response = await this.request<unknown>(userId, url, {}, "student_session");
+    return parseClassicQuizAttempt(response, userId, quizId);
   }
 
   async getQuizAccessCode(
