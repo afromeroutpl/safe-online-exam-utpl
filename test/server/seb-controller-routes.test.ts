@@ -778,17 +778,15 @@ describe("SebController route contracts", () => {
       examSession: { enabled: true, ipPolicy: "STRICT" },
       examSessions: { reserve },
       assessments: {
-        getSebSettingForQuiz: vi
-          .fn()
-          .mockResolvedValue({
-            quizId: "23455",
-            courseId: "course-1",
-            sebRequired: true,
-            enabled: true,
-            accessCode: "ACCESS",
-            urlRules: [],
-            externalTools: []
-          }),
+        getSebSettingForQuiz: vi.fn().mockResolvedValue({
+          quizId: "23455",
+          courseId: "course-1",
+          sebRequired: true,
+          enabled: true,
+          accessCode: "ACCESS",
+          urlRules: [],
+          externalTools: []
+        }),
         getQuiz: vi.fn().mockResolvedValue({ id: "23455", courseId: "course-1", title: "Midterm" })
       }
     });
@@ -1510,16 +1508,14 @@ describe("SebController route contracts", () => {
         examSessions: { validateGrantBinding },
         configGrants: {
           acquireGrantForDownload,
-          inspectGrant: vi
-            .fn()
-            .mockResolvedValue({
-              issuer: "https://canvas.example.edu",
-              canvasUserId: "student-1",
-              courseId: "course-1",
-              contentId: "classicquiz_23455",
-              requiresSessionHandoff: true,
-              examSessionBinding: { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) }
-            })
+          inspectGrant: vi.fn().mockResolvedValue({
+            issuer: "https://canvas.example.edu",
+            canvasUserId: "student-1",
+            courseId: "course-1",
+            contentId: "classicquiz_23455",
+            requiresSessionHandoff: true,
+            examSessionBinding: { sessionId: "8f838d14-1c11-47ea-8f17-a20b3984a379", credentialHash: "a".repeat(64) }
+          })
         }
       });
       const response = responseDouble();
