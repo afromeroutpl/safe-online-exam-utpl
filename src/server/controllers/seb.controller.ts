@@ -2051,7 +2051,21 @@ export class SebController {
     const credential = createHmac("sha256", this.config.value.security.sessionSecret)
       .update(JSON.stringify(["seb-exclusive-session-v1", request.sessionID, key]))
       .digest("base64url");
-    const result = await this.examSessions.reserve(request, key, credential, settings.ipPolicy);
+    let result = await this.examSessions.reserve(request, key, credential, settings.ipPolicy);
+    // Reconcile only on a conflicting launch, using learner-scoped Canvas evidence.
+    // A failed read or ambiguous attempt never releases the existing reservation.
+    if (
+      !result.allowed &&
+      result.reason === "DUPLICATE_SESSION" &&
+      /^[1-9][0-9]*$/u.test(contentId) &&
+      this.canvasApi
+    ) {
+      const canvasApi = this.canvasApi;
+      const reconciled = await this.examSessions
+        .reconcileAttempt(key, () => canvasApi.getClassicQuizAttempt(courseId, contentId, principal.canvasUserId))
+        .catch(() => false);
+      if (reconciled) result = await this.examSessions.reserve(request, key, credential, settings.ipPolicy);
+    }
     if (!result.allowed) throw new ExamReservationDenied(result.reason);
     return { sessionId: result.sessionId, credentialHash: this.examSessions.hashCredential(credential) };
   }

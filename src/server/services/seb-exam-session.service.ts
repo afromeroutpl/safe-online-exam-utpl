@@ -1,3 +1,5 @@
+import { matchesReservation, permitsNextAttempt } from "./seb-attempt-reconciliation.js";
+import type { ClassicQuizAttempt } from "./canvas-exam-attempt.js";
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { Injectable } from "@nestjs/common";
@@ -65,6 +67,26 @@ export class SebExamSessionService {
     ipPolicy: SebExamIpPolicy
   ): Promise<SebExamSessionResult> {
     return this.store.reserve(this.reservation(request, key, credential, ipPolicy), ipPolicy);
+  }
+
+  async reconcileAttempt(
+    key: SebExamSessionKey,
+    readAttempt: () => Promise<ClassicQuizAttempt | null>
+  ): Promise<boolean> {
+    const row = await this.store.findActive(key);
+    if (!row || !row.started_at || row.status === "PENDING") return false;
+    const evidence = await readAttempt();
+    if (!evidence || !matchesReservation(row, evidence)) return false;
+    const binding = {
+      ...key,
+      sessionId: row.id,
+      sessionTokenHash: row.session_token_hash,
+      submissionId: evidence.submissionId,
+      attempt: evidence.attempt
+    };
+    if ((await this.store.bindAttempt(binding)) === "CONFLICT") return false;
+    if (!permitsNextAttempt(evidence) || !evidence.finishedAt) return false;
+    return (await this.store.completeAttempt(binding, evidence.finishedAt)) !== "CONFLICT";
   }
 
   async validateExisting(
