@@ -218,6 +218,133 @@ describe("SEB access proof validation", () => {
     }
   );
 
+  it.each([true, false])("handles an unbound proof after exclusive session mode changes: %s", async (enabled) => {
+    await withConfig(async () => {
+      const previous = process.env.SEB_SINGLE_EXAM_SESSION_ENABLED;
+      try {
+        process.env.SEB_SINGLE_EXAM_SESSION_ENABLED = "false";
+        const key = classicConfigKey();
+        const url = `${CANVAS_URL}/courses/11825/quizzes/23455/take`;
+        const validateGrantBinding = vi.fn().mockResolvedValue({ allowed: true });
+        const { controller, proofService } = controllerWithSetting(
+          { quizId: "23455", courseId: "11825", configKey: key },
+          undefined,
+          { validateGrantBinding }
+        );
+        const issued = await controller.createAccessProof(requestWithHeaders(), "11825", "23455", {
+          configKeyHash: new SebConfigKeyService().hashForUrl(url, key),
+          url
+        });
+
+        process.env.SEB_SINGLE_EXAM_SESSION_ENABLED = String(enabled);
+
+        const { controller: restartedController } = controllerWithSetting(
+          { quizId: "23455", courseId: "11825", configKey: key },
+          undefined,
+          { validateGrantBinding },
+          proofService
+        );
+
+        const mintExit = vi.spyOn(proofService, "mintExitGrant");
+        const release = restartedController.accessCode(
+          "11825",
+          "23455",
+          issued.proofToken as string,
+          requestWithHeaders()
+        );
+
+        if (enabled) {
+          await expectApiError(release, 403);
+          expect(mintExit).not.toHaveBeenCalled();
+        } else {
+          await expect(release).resolves.toMatchObject({ success: true, accessCode: "ACCESS-CODE" });
+        }
+        expect(validateGrantBinding).not.toHaveBeenCalled();
+        await expectApiError(
+          restartedController.accessCode("11825", "23455", issued.proofToken as string, requestWithHeaders()),
+          403
+        );
+      } finally {
+        restoreEnv("SEB_SINGLE_EXAM_SESSION_ENABLED", previous);
+      }
+    });
+  });
+
+  it("preserves separate student bindings and releases each proof at most once", async () => {
+    await withConfig(async () => {
+      const previous = process.env.SEB_SINGLE_EXAM_SESSION_ENABLED;
+      process.env.SEB_SINGLE_EXAM_SESSION_ENABLED = "true";
+      try {
+        const key = classicConfigKey();
+        const url = `${CANVAS_URL}/courses/11825/quizzes/23455/take`;
+        const bindings = [
+          {
+            issuer: CANVAS_URL,
+            canvasUserId: "7288",
+            sessionId: "87a8c62b-8c8d-4e7b-9346-a42dd063f0ec",
+            credentialHash: "a".repeat(64)
+          },
+          {
+            issuer: CANVAS_URL,
+            canvasUserId: "7289",
+            sessionId: "87a8c62b-8c8d-4e7b-9346-a42dd063f0ed",
+            credentialHash: "b".repeat(64)
+          }
+        ];
+        const context = (exclusiveSession: (typeof bindings)[number]) => ({
+          configKey: key,
+          launchAdmission: null,
+          launchAdmissionRequired: false,
+          exclusiveSession
+        });
+        const resolveConfigProofContext = vi
+          .fn()
+          .mockResolvedValueOnce(context(bindings[0]))
+          .mockResolvedValueOnce(context(bindings[1]));
+        const validateGrantBinding = vi.fn().mockResolvedValue({ allowed: true });
+        const { controller, proofService } = controllerWithSetting(
+          { quizId: "23455", courseId: "11825", configKey: key },
+          { resolveConfigProofContext },
+          { validateGrantBinding }
+        );
+        const issue = () =>
+          controller.createAccessProof(requestWithHeaders(), "11825", "23455", {
+            configKeyHash: new SebConfigKeyService().hashForUrl(url, key),
+            url
+          });
+        const first = await issue();
+        const second = await issue();
+        expect(first.proofToken).not.toBe(second.proofToken);
+        validateGrantBinding.mockClear();
+        validateGrantBinding.mockImplementation(async (_request, subject, hash, _policy, sessionId) => ({
+          allowed:
+            subject.canvasUserId === bindings[1].canvasUserId &&
+            hash === bindings[1].credentialHash &&
+            sessionId === bindings[1].sessionId
+        }));
+        const mintExit = vi.spyOn(proofService, "mintExitGrant");
+        const release = (token: unknown) =>
+          controller.accessCode("11825", "23455", token as string, requestWithHeaders());
+        await expectApiError(release(first.proofToken), 403);
+        const results = await Promise.allSettled(Array.from({ length: 8 }, () => release(second.proofToken)));
+        const successes = results.filter((result) => result.status === "fulfilled");
+        expect(successes).toEqual([
+          { status: "fulfilled", value: expect.objectContaining({ success: true, accessCode: "ACCESS-CODE" }) }
+        ]);
+        for (const result of results) {
+          if (result.status === "rejected") {
+            expect(result.reason).toBeInstanceOf(HttpException);
+            expect(result.reason.getStatus()).toBe(403);
+          }
+        }
+        expect(validateGrantBinding).toHaveBeenCalledTimes(2);
+        expect(mintExit).toHaveBeenCalledOnce();
+      } finally {
+        restoreEnv("SEB_SINGLE_EXAM_SESSION_ENABLED", previous);
+      }
+    });
+  });
+
   it("revokes an access proof when reset removes the assessment during issuance", async () => {
     await withConfig(async () => {
       const configKey = new SebConfigKeyService();
@@ -541,9 +668,15 @@ async function withConfig(run: () => Promise<void>): Promise<void> {
 function controllerWithSetting(
   setting: Record<string, unknown>,
   sessionHandoff?: { resolveConfigKey?: () => Promise<string>; resolveConfigProofContext?: () => Promise<unknown> },
-  examSessions?: { validateGrantBinding: (...args: any[]) => Promise<unknown> }
+  examSessions?: { validateGrantBinding: (...args: any[]) => Promise<unknown> },
+  existingProofService?: SebAccessProofService
 ) {
-  const proofService = new SebAccessProofService({ value: createInMemoryRepositories() } as RepositoryProvider);
+  const proofService =
+    existingProofService ??
+    new SebAccessProofService({
+      value: createInMemoryRepositories()
+    } as RepositoryProvider);
+
   const resolvedSetting = {
     sebRequired: true,
     enabled: true,
