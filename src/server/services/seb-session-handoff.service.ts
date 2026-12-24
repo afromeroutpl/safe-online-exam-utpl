@@ -35,7 +35,13 @@ export function sebCanvasSessionPath(courseId: string, contentId: string, token:
   return `/seb/session/${encodeURIComponent(courseId)}/${encodeURIComponent(contentId)}/${token}`;
 }
 
+export interface SebConfigSessionBinding extends SebExamGrantBinding {
+  issuer: string;
+  canvasUserId: string;
+}
+
 export interface SebConfigProofContext {
+  exclusiveSession?: SebConfigSessionBinding;
   configKey: string;
   launchAdmission: SebLaunchAdmission | null;
   launchAdmissionRequired: boolean;
@@ -106,7 +112,8 @@ export class SebSessionHandoffService {
     configKey: string,
     returnTo: string,
     launchAdmission?: SebLaunchAdmission | null,
-    nativePolicyReference?: NativeApplicationGrantReference
+    nativePolicyReference?: NativeApplicationGrantReference,
+    exclusiveSession?: SebConfigSessionBinding
   ): Promise<string[]> {
     const urls = configProofUrls(returnTo);
     const proofUrl = canonicalProofUrl(returnTo);
@@ -117,11 +124,13 @@ export class SebSessionHandoffService {
       !/^[a-f0-9]{64}$/u.test(configKey) ||
       !urls.length ||
       !proofUrl ||
+      (exclusiveSession !== undefined && !validConfigSessionBinding(exclusiveSession)) ||
       (nativePolicyReference !== undefined && !isNativePolicyReference(nativePolicyReference))
     ) {
       throw new Error("Invalid SEB session handoff configuration");
     }
     const reference = nativePolicyReference ? structuredClone(nativePolicyReference) : undefined;
+    const binding = exclusiveSession ? structuredClone(exclusiveSession) : undefined;
     const expiresAt = new Date(Date.now() + HANDOFF_CONFIG_TTL_SECONDS * 1000);
     const results = await Promise.allSettled(
       urls.map(async (url): Promise<{ claimed: boolean; id: string }> => {
@@ -140,6 +149,7 @@ export class SebSessionHandoffService {
           launchAdmissionRequired: !!launchAdmission,
           ...(launchAdmission ? { launchAdmission } : {}),
           ...(reference ? { nativePolicyReference: reference } : {}),
+          ...(binding ? { exclusiveSession: binding } : {}),
           expiresAt
         });
         return { claimed, id };
@@ -270,6 +280,9 @@ export class SebSessionHandoffService {
     if (directConfigKey) {
       return {
         configKey: directConfigKey,
+        ...(directRecord && validConfigSessionBinding(directRecord.exclusiveSession)
+          ? { exclusiveSession: structuredClone(directRecord.exclusiveSession) }
+          : {}),
         launchAdmission: isCurrentLaunchAdmission(directRecord?.launchAdmission) ? directRecord.launchAdmission : null,
         launchAdmissionRequired: directRecord?.launchAdmissionRequired === true,
         ...(nativePolicyReference ? { nativePolicyReference: structuredClone(nativePolicyReference) } : {})
@@ -298,6 +311,9 @@ export class SebSessionHandoffService {
       if (configKey) {
         return {
           configKey,
+          ...(validConfigSessionBinding(record.exclusiveSession)
+            ? { exclusiveSession: structuredClone(record.exclusiveSession) }
+            : {}),
           launchAdmission: isCurrentLaunchAdmission(record.launchAdmission) ? record.launchAdmission : null,
           launchAdmissionRequired: record.launchAdmissionRequired === true,
           ...(nativePolicyReference ? { nativePolicyReference: structuredClone(nativePolicyReference) } : {})
@@ -343,6 +359,15 @@ function validSessionStart(
 
 function validExclusiveSession(value: unknown): value is SebExamGrantBinding & { issuer: string } {
   return isExamGrantBinding(value) && "issuer" in value && typeof value.issuer === "string" && !!value.issuer;
+}
+
+function validConfigSessionBinding(value: unknown): value is SebConfigSessionBinding {
+  return (
+    validExclusiveSession(value) &&
+    "canvasUserId" in value &&
+    typeof value.canvasUserId === "string" &&
+    !!value.canvasUserId.trim()
+  );
 }
 
 function configProofUrls(returnTo: string): string[] {
@@ -451,6 +476,7 @@ function isSessionHandoffRecord(record: TransientStateRecord | null): record is 
     typeof record.settingsFingerprint === "string" &&
     typeof record.configKey === "string" &&
     (record.proofUrl === undefined || typeof record.proofUrl === "string") &&
+    (record.exclusiveSession === undefined || validConfigSessionBinding(record.exclusiveSession)) &&
     /^[a-f0-9]{64}$/u.test(record.configKey)
   );
 }

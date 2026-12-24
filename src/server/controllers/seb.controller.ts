@@ -454,7 +454,8 @@ export class SebController {
         record.configKey,
         record.returnTo,
         admission,
-        ...(record.nativePolicyReference ? ([record.nativePolicyReference] as const) : [])
+        record.nativePolicyReference,
+        record.exclusiveSession ? { ...record.exclusiveSession, canvasUserId: record.canvasUserId } : undefined
       );
       if (
         !(await this.finalizeCourseScopedGrant(

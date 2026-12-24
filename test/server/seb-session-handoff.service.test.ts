@@ -5,6 +5,59 @@ import { SebSessionHandoffService } from "../../src/server/services/seb-session-
 import type { SebLaunchAdmission } from "../../src/server/services/seb-config-grant.service.js";
 
 describe("SebSessionHandoffService", () => {
+  it("preserves exclusive session context for direct and dynamic proof URLs and revokes it", async () => {
+    const repositories = createInMemoryRepositories();
+    const configKey = new SebConfigKeyService();
+    const service = new SebSessionHandoffService({ value: repositories } as RepositoryProvider, configKey);
+    const key = "a".repeat(64);
+    const url = "https://canvas.example.edu/courses/1/assignments/2";
+    const binding = {
+      sessionId: "12345678-1234-1234-1234-123456789abc",
+      credentialHash: "b".repeat(64),
+      issuer: "https://canvas.example.edu",
+      canvasUserId: "student-1"
+    };
+    const ids = await service.registerConfig("1", "newquiz:1:2", "settings", key, url, null, undefined, binding);
+    for (const proofUrl of [url, `${url}/taking/3`]) {
+      const hash = configKey.hashForUrl(proofUrl, key);
+      await expect(
+        service.resolveConfigProofContext("1", "newquiz:1:2", "settings", hash, proofUrl)
+      ).resolves.toMatchObject({
+        exclusiveSession: binding
+      });
+    }
+    await service.revokeConfigs(ids);
+    await expect(
+      service.resolveConfigProofContext("1", "newquiz:1:2", "settings", configKey.hashForUrl(url, key), url)
+    ).resolves.toBeNull();
+  });
+
+  it("rejects malformed exclusive session context without persisting a configuration", async () => {
+    const repositories = createInMemoryRepositories();
+    const service = new SebSessionHandoffService(
+      { value: repositories } as RepositoryProvider,
+      new SebConfigKeyService()
+    );
+    await expect(
+      service.registerConfig(
+        "1",
+        "classicquiz_2",
+        "settings",
+        "a".repeat(64),
+        "https://canvas.example.edu/courses/1/quizzes/2/take",
+        null,
+        undefined,
+        {
+          sessionId: "invalid",
+          credentialHash: "b".repeat(64),
+          issuer: "https://canvas.example.edu",
+          canvasUserId: "student-1"
+        }
+      )
+    ).rejects.toThrow("Invalid SEB session handoff configuration");
+    await expect(repositories.transientStates.find([{ field: "courseId", op: "==", value: "1" }])).resolves.toEqual([]);
+  });
+
   it("accepts a registered Config Key only for its course, content, settings, and Canvas quiz URL", async () => {
     const repositories = createInMemoryRepositories();
     const configKey = new SebConfigKeyService();
