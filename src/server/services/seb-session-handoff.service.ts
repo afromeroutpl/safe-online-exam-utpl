@@ -361,7 +361,7 @@ function validExclusiveSession(value: unknown): value is SebExamGrantBinding & {
   return isExamGrantBinding(value) && "issuer" in value && typeof value.issuer === "string" && !!value.issuer;
 }
 
-function validConfigSessionBinding(value: unknown): value is SebConfigSessionBinding {
+export function validConfigSessionBinding(value: unknown): value is SebConfigSessionBinding {
   return (
     validExclusiveSession(value) &&
     "canvasUserId" in value &&

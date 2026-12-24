@@ -8,6 +8,41 @@ import {
 import type { SebLaunchAdmission } from "../../src/server/services/seb-config-grant.service.js";
 
 describe("SebAccessProofService", () => {
+  it("preserves exclusive session binding across instances and consumes it once", async () => {
+    const repositories = createInMemoryRepositories();
+    const first = new SebAccessProofService({ value: repositories } as RepositoryProvider);
+    const second = new SebAccessProofService({ value: repositories } as RepositoryProvider);
+    const binding = {
+      sessionId: "12345678-1234-1234-1234-123456789abc",
+      credentialHash: "b".repeat(64),
+      issuer: "https://canvas.example.edu",
+      canvasUserId: "student-1"
+    };
+    const token = await first.mintProof("course-1", "quiz-1", "generation-1", "settings-1", null, undefined, binding);
+    await expect(second.consumeProofContext(token, "course-1", "quiz-1", "settings-1")).resolves.toMatchObject({
+      exclusiveSession: binding
+    });
+    await expect(first.consumeProofContext(token, "course-1", "quiz-1", "settings-1")).resolves.toBeNull();
+  });
+
+  it("rejects malformed exclusive session bindings at mint and consumption", async () => {
+    const repositories = createInMemoryRepositories();
+    const service = new SebAccessProofService({ value: repositories } as RepositoryProvider);
+    const binding = {
+      sessionId: "invalid",
+      credentialHash: "b".repeat(64),
+      issuer: "https://canvas.example.edu",
+      canvasUserId: "student-1"
+    };
+    await expect(
+      service.mintProof("course-1", "quiz-1", "generation-1", "settings-1", null, undefined, binding)
+    ).rejects.toThrow("Invalid exclusive exam session proof context");
+    const token = await service.mintProof("course-1", "quiz-1", "generation-1", "settings-1");
+    const stored = await repositories.transientStates.get(proofDocumentId(token));
+    await repositories.transientStates.save(proofDocumentId(token), { ...stored!, exclusiveSession: binding });
+    await expect(service.consumeProofContext(token, "course-1", "quiz-1", "settings-1")).resolves.toBeNull();
+  });
+
   it("mints single-use tokens bound to course, content, and config generation across service instances", async () => {
     const repositories = createInMemoryRepositories();
     const firstInstance = new SebAccessProofService({ value: repositories } as RepositoryProvider);

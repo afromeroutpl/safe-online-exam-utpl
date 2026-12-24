@@ -11,7 +11,10 @@ import {
 } from "./seb-config-grant.service.js";
 import type { NativeApplicationGrantReference } from "./native-application-snapshot.js";
 
+import { validConfigSessionBinding, type SebConfigSessionBinding } from "./seb-session-handoff.service.js";
+
 export interface ConsumedSebAccessProof {
+  exclusiveSession?: SebConfigSessionBinding;
   generationDigest: string;
   attemptId: string | null;
   launchAdmission: SebLaunchAdmission | null;
@@ -30,8 +33,12 @@ export class SebAccessProofService {
     generationDigest: string,
     settingsFingerprint: string,
     launchAdmission?: SebLaunchAdmission | null,
-    nativePolicyReference?: NativeApplicationGrantReference
+    nativePolicyReference?: NativeApplicationGrantReference,
+    exclusiveSession?: SebConfigSessionBinding
   ): Promise<string> {
+    if (exclusiveSession !== undefined && !validConfigSessionBinding(exclusiveSession)) {
+      throw new Error("Invalid exclusive exam session proof context");
+    }
     if (
       nativePolicyReference !== undefined &&
       (!isNativePolicyReference(nativePolicyReference) || !isCurrentLaunchAdmission(launchAdmission))
@@ -58,6 +65,7 @@ export class SebAccessProofService {
       launchAdmissionRequired: !!launchAdmission,
       ...(launchAdmission ? { launchAdmission } : {}),
       ...(nativePolicyReference ? { nativePolicyReference: structuredClone(nativePolicyReference) } : {}),
+      ...(exclusiveSession ? { exclusiveSession: structuredClone(exclusiveSession) } : {}),
       expiresAt: new Date(expiresAt)
     });
     return token;
@@ -139,12 +147,16 @@ export class SebAccessProofService {
           safeEqual(record.nativePolicyReference.rootAccountId, nativePolicyReference.rootAccountId) &&
           safeEqual(record.nativePolicyReference.digest, nativePolicyReference.digest) &&
           launchAdmission !== null) &&
-      (record.launchAdmissionRequired !== true || launchAdmission !== null);
+      (record.launchAdmissionRequired !== true || launchAdmission !== null) &&
+      (record.exclusiveSession === undefined || validConfigSessionBinding(record.exclusiveSession));
     return valid
       ? {
           generationDigest: record.generationDigest,
           attemptId: launchAdmission?.attemptId || (typeof record.attemptId === "string" ? record.attemptId : null),
-          launchAdmission
+          launchAdmission,
+          ...(validConfigSessionBinding(record.exclusiveSession)
+            ? { exclusiveSession: structuredClone(record.exclusiveSession) }
+            : {})
         }
       : null;
   }
