@@ -1726,10 +1726,17 @@ export class SebController {
                   body?.url
                 ),
                 launchAdmission: null,
-                launchAdmissionRequired: false
+                launchAdmissionRequired: false,
+                exclusiveSession: undefined
               }
         : null;
-    const configKey = staticValid ? expectedConfigKey : handoffContext?.configKey || null;
+    const sessionSettings = this.config.value.seb.examSession;
+    const exclusiveSession = sessionSettings?.enabled ? handoffContext?.exclusiveSession : undefined;
+    const configKey = sessionSettings?.enabled
+      ? handoffContext?.configKey || null
+      : staticValid
+        ? expectedConfigKey
+        : handoffContext?.configKey || null;
     if (!configKey || (pilot && (!handoffContext?.launchAdmissionRequired || !handoffContext.launchAdmission))) {
       diagnostics.record("proof.validation", {
         outcome: "failed",
@@ -1775,13 +1782,39 @@ export class SebController {
         error_code: "ASSESSMENT_NOT_AVAILABLE"
       });
     }
+    if (sessionSettings?.enabled) {
+      const allowed =
+        exclusiveSession && this.examSessions
+          ? await this.examSessions
+              .validateGrantBinding(
+                request,
+                {
+                  canvasIssuer: exclusiveSession.issuer,
+                  canvasUserId: exclusiveSession.canvasUserId,
+                  courseId,
+                  contentId: canonicalContentId
+                },
+                exclusiveSession.credentialHash,
+                sessionSettings.ipPolicy,
+                exclusiveSession.sessionId
+              )
+              .then((result) => result.allowed)
+              .catch(() => false)
+          : false;
+      if (!allowed) {
+        return apiError(403, serverMessage("server.seb.exclusiveSessionDenied"), {
+          error_code: "SEB_EXCLUSIVE_SESSION_DENIED"
+        });
+      }
+    }
     const proofToken = await this.proofService.mintProof(
       courseId,
       normalizedContentId,
       proofGenerationDigest(courseId, normalizedContentId, configKey, setting.accessCode),
       target.settingsFingerprint,
       learnerAdmission,
-      ...(reference ? ([reference] as const) : [])
+      reference,
+      exclusiveSession
     );
     if (
       !(await this.finalizeCourseScopedGrant(
