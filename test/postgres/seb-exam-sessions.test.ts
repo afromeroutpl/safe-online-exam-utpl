@@ -2,6 +2,9 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createPostgresRepositories } from "../../src/server/data/postgres-repositories.js";
+import type { RepositoryProvider } from "../../src/server/data/repositories.js";
+import { SebAccessProofService } from "../../src/server/services/seb-access-proof.service.js";
 import { runMigrations } from "../../src/server/data/migrations.js";
 import {
   PostgresSebExamSessionStore,
@@ -46,6 +49,70 @@ async function events(id: string): Promise<string[]> {
 }
 
 describe("Exclusive SEB exam sessions in PostgreSQL", () => {
+  it("consumes a bound access proof exactly once across concurrent service clients", async () => {
+    const value = input();
+    const id = await reserve(value);
+    await store.activate(value, "STRICT", id);
+    const provider = { value: createPostgresRepositories(db.database) } as RepositoryProvider;
+    const clients = Array.from({ length: 12 }, () => new SebAccessProofService(provider));
+    const binding = {
+      issuer: value.canvasIssuer,
+      canvasUserId: value.canvasUserId,
+      sessionId: id,
+      credentialHash: value.sessionTokenHash
+    };
+    const token = await clients[0].mintProof(
+      value.courseId,
+      value.contentId,
+      "generation",
+      "settings",
+      null,
+      undefined,
+      binding
+    );
+    const results = await Promise.all(
+      clients.map((client) => client.consumeProofContext(token, value.courseId, value.contentId, "settings"))
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(results.find(Boolean)).toMatchObject({ exclusiveSession: binding });
+  });
+
+  it("rejects a consumed proof binding after administrative release and replacement", async () => {
+    const value = input();
+    const id = await reserve(value);
+    await store.activate(value, "STRICT", id);
+    const provider = { value: createPostgresRepositories(db.database) } as RepositoryProvider;
+    const service = new SebAccessProofService(provider);
+    const binding = {
+      issuer: value.canvasIssuer,
+      canvasUserId: value.canvasUserId,
+      sessionId: id,
+      credentialHash: value.sessionTokenHash
+    };
+    const token = await service.mintProof(
+      value.courseId,
+      value.contentId,
+      "generation",
+      "settings",
+      null,
+      undefined,
+      binding
+    );
+    expect(await store.release({ ...value, sessionId: id, authorizedBy: "42", reason: "Verified identity" })).toBe(
+      true
+    );
+    const replacement = { ...value, sessionTokenHash: "b".repeat(64) };
+    const replacementId = await reserve(replacement);
+    await store.activate(replacement, "STRICT", replacementId);
+    const proof = await service.consumeProofContext(token, value.courseId, value.contentId, "settings");
+    expect(proof).toMatchObject({ exclusiveSession: binding });
+    expect(await store.validateExisting(value, "STRICT", proof!.exclusiveSession!.sessionId)).toMatchObject({
+      allowed: false
+    });
+    expect(await store.validateExisting(replacement, "STRICT", replacementId)).toMatchObject({ allowed: true });
+    expect(await service.consumeProofContext(token, value.courseId, value.contentId, "settings")).toBeNull();
+  });
+
   it("binds one attempt and completes it exactly once under concurrency", async () => {
     const value = input();
     const id = await reserve(value);
