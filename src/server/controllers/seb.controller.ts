@@ -1070,7 +1070,7 @@ export class SebController {
       return apiError(429, serverMessage("server.seb.codeRateLimit"), { error_code: "RATE_LIMITED" });
     }
     try {
-      return await this.releaseAccessCodeForCurrentCourseState(courseId, normalizedContentId, proofToken);
+      return await this.releaseAccessCodeForCurrentCourseState(courseId, normalizedContentId, proofToken, request);
     } catch (error) {
       if (error instanceof NativeApplicationPilotError) {
         return apiError(409, serverMessage("server.seb.nativePilotUnavailable"), {
@@ -1846,7 +1846,8 @@ export class SebController {
   private async releaseAccessCodeForCurrentCourseState(
     courseId: string,
     normalizedContentId: string,
-    proofToken: string
+    proofToken: string,
+    request: Request
   ): Promise<Record<string, unknown>> {
     const canonicalContentId = canonicalSebConfigContentId(normalizedContentId);
     let reference: NativeApplicationGrantReference | undefined;
@@ -1886,6 +1887,35 @@ export class SebController {
     );
     if (!proof) {
       return apiError(403, serverMessage("server.seb.invalidAccessProof"));
+    }
+    const sessionSettings = this.config.value.seb.examSession;
+    if (sessionSettings?.enabled) {
+      const binding = proof.exclusiveSession;
+      let allowed = false;
+      if (binding && this.examSessions) {
+        try {
+          const result = await this.examSessions.validateGrantBinding(
+            request,
+            {
+              canvasIssuer: binding.issuer,
+              canvasUserId: binding.canvasUserId,
+              courseId,
+              contentId: canonicalContentId
+            },
+            binding.credentialHash,
+            sessionSettings.ipPolicy,
+            binding.sessionId
+          );
+          allowed = result.allowed;
+        } catch {
+          allowed = false;
+        }
+      }
+      if (!allowed) {
+        return apiError(403, serverMessage("server.seb.exclusiveSessionDenied"), {
+          error_code: "SEB_EXCLUSIVE_SESSION_DENIED"
+        });
+      }
     }
     if (proof.launchAdmission)
       diagnostics.bind({

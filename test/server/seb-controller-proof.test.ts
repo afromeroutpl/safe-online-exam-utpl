@@ -158,6 +158,66 @@ describe("SEB access proof validation", () => {
     }
   );
 
+  it.each(["allowed", "denied", "error"])(
+    "revalidates exclusive session before access code release: %s",
+    async (scenario) => {
+      await withConfig(async () => {
+        const previous = process.env.SEB_SINGLE_EXAM_SESSION_ENABLED;
+        process.env.SEB_SINGLE_EXAM_SESSION_ENABLED = "true";
+        try {
+          const storedConfigKey = classicConfigKey();
+          const url = `${CANVAS_URL}/courses/11825/quizzes/23455/take`;
+          const binding = {
+            issuer: CANVAS_URL,
+            canvasUserId: "7288",
+            sessionId: "87a8c62b-8c8d-4e7b-9346-a42dd063f0ec",
+            credentialHash: "a".repeat(64)
+          };
+          const validateGrantBinding = vi.fn().mockResolvedValue({ allowed: true });
+          const { controller, proofService } = controllerWithSetting(
+            { quizId: "23455", courseId: "11825", configKey: storedConfigKey },
+            {
+              resolveConfigProofContext: vi.fn().mockResolvedValue({
+                configKey: storedConfigKey,
+                launchAdmission: null,
+                launchAdmissionRequired: false,
+                exclusiveSession: binding
+              })
+            },
+            { validateGrantBinding }
+          );
+          const issued = await controller.createAccessProof(requestWithHeaders(), "11825", "23455", {
+            configKeyHash: new SebConfigKeyService().hashForUrl(url, storedConfigKey),
+            url
+          });
+          expect(issued.success).toBe(true);
+          if (scenario === "denied") validateGrantBinding.mockResolvedValue({ allowed: false });
+          if (scenario === "error") validateGrantBinding.mockRejectedValue(new Error("store unavailable"));
+          const mintExit = vi.spyOn(proofService, "mintExitGrant");
+          const request = requestWithHeaders();
+          const release = controller.accessCode("11825", "23455", issued.proofToken as string, request);
+          if (scenario === "allowed") {
+            await expect(release).resolves.toMatchObject({ success: true, accessCode: "ACCESS-CODE" });
+          } else {
+            await expectApiError(release, 403);
+            expect(mintExit).not.toHaveBeenCalled();
+          }
+          expect(validateGrantBinding).toHaveBeenCalledTimes(2);
+          expect(validateGrantBinding).toHaveBeenLastCalledWith(
+            request,
+            expect.objectContaining({ canvasIssuer: CANVAS_URL, canvasUserId: "7288", courseId: "11825" }),
+            binding.credentialHash,
+            expect.any(String),
+            binding.sessionId
+          );
+          await expectApiError(controller.accessCode("11825", "23455", issued.proofToken as string, request), 403);
+        } finally {
+          restoreEnv("SEB_SINGLE_EXAM_SESSION_ENABLED", previous);
+        }
+      });
+    }
+  );
+
   it("revokes an access proof when reset removes the assessment during issuance", async () => {
     await withConfig(async () => {
       const configKey = new SebConfigKeyService();
